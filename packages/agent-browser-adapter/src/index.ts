@@ -17,6 +17,7 @@ export {
   browserDblclick,
   browserType,
   browserFill,
+  browserFillByLabel,
   browserPress,
   browserKeydown,
   browserKeyup,

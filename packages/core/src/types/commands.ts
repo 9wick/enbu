@@ -70,7 +70,8 @@ export type SelectorSpec = InteractableSelectorSpec | AnySelectorSpec;
  * waitForSelectorで要素の存在を確認した後、CLIに渡すセレクタ。
  * - css/xpath: そのまま使用
  * - ref: interactableTextセレクタがsnapshotで解決された結果（@e1形式）
- * - anyText/interactableText: assertVisible/assertNotVisible/scrollIntoView用。
+ * - interactableText: fill ではラベルとして直接渡す。
+ * - anyText: assertVisible/assertNotVisible/scrollIntoView用。
  *            browserWaitForTextで直接確認するため、anyText/interactableTextのまま保持する。
  */
 export type ResolvedSelectorSpec =

@@ -287,13 +287,13 @@ const processWaitableSelector = <T extends Command>(
   context: ExecutionContext,
   resolveFunc: (cmd: T, resolved: ResolvedSelectorSpec) => ResolvedCommand,
 ): ResultAsync<ResolvedCommand, SelectorWaitFailure> =>
-  waitForSelector(spec, context)
+  waitForSelector(spec, context, command.command === 'click')
     .map(waitResultToResolvedSelectorSpec)
     .map((resolved) => resolveFunc(command, resolved))
     .mapErr(
       (error): SelectorWaitFailure => ({
         _tag: 'SelectorWaitFailure',
-        message: `Selector wait timeout: ${getErrorMessage(error)}`,
+        message: getErrorMessage(error),
         errorType: error.type,
       }),
     );
@@ -665,6 +665,10 @@ const processSelectorWait = (
       extractWaitableSelectorSpecOrFail(cmd).andThen((spec) =>
         processWaitableSelector(cmd, spec, context, resolveType),
       ),
+    )
+    // ラベル検索は agent-browser が待機と入力をまとめて行うため ref に変換しない。
+    .with({ command: 'fill', interactableText: P.string }, (cmd) =>
+      okAsync<ResolvedCommand, SelectorWaitFailure>(cmd),
     )
     .with({ command: 'fill' }, (cmd) =>
       extractWaitableSelectorSpecOrFail(cmd).andThen((spec) =>

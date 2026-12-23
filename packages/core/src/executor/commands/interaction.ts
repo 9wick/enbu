@@ -11,6 +11,7 @@ import {
   browserDblclick,
   browserDrag,
   browserFill,
+  browserFillByLabel,
   browserFocus,
   browserKeydown,
   browserKeyup,
@@ -113,8 +114,7 @@ export const handleType = (
  * fill コマンドのハンドラ
  *
  * 指定されたセレクタのフォーム要素にテキストを入力する。
- * 既存のテキストは自動的にクリアされる。
- * ResolvedSelectorSpec (css/ref/xpath) からCLIセレクタを解決して実行する。
+ * text 指定はラベル検索で待機し、それ以外は解決済みセレクタを使う。
  *
  * @param command - fill コマンドのパラメータ（解決済み）
  * @param context - 実行コンテキスト
@@ -126,12 +126,19 @@ export const handleFill = (
 ): ResultAsync<CommandResult, AgentBrowserError> => {
   const startTime = Date.now();
 
-  return resolveCliSelector(command, context)
-    .andThen((selector) => browserFill(selector, command.value, context.executeOptions))
-    .map((output) => ({
-      stdout: JSON.stringify(output),
-      duration: Date.now() - startTime,
-    }));
+  const fill =
+    command.interactableText !== undefined
+      ? browserFillByLabel(command.interactableText, command.value, {
+          ...context.executeOptions,
+          timeoutMs: Math.min(context.autoWaitTimeoutMs, context.executeOptions.timeoutMs),
+        })
+      : resolveCliSelector(command, context).andThen((selector) =>
+          browserFill(selector, command.value, context.executeOptions),
+        );
+  return fill.map((output) => ({
+    stdout: JSON.stringify(output),
+    duration: Date.now() - startTime,
+  }));
 };
 
 /**

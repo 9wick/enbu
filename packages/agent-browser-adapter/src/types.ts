@@ -72,7 +72,7 @@ export type AnyTextSelector = valibot.InferOutput<typeof AnyTextSelectorSchema>;
  *
  * インタラクティブ要素（ボタン、リンク、入力欄等）をテキスト内容で検索するためのセレクタ
  * click, fill, type, hover, select, assertEnabled, assertChecked で使用
- * 実行時にsnapshot→テキストマッチ→RefSelectorに変換される
+ * fill はラベル検索に使い、ほかの操作では snapshot から RefSelector に変換する
  * 空文字列は許可されない
  */
 export const InteractableTextSelectorSchema = valibot.pipe(

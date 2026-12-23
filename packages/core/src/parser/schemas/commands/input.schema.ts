@@ -217,13 +217,13 @@ const FillTextSchema = v.pipe(
       text: v.pipe(
         v.string(),
         v.minLength(1, 'textセレクタは空文字列にできません'),
-        v.description('テキスト内容で要素を検索'),
+        v.description('ラベルで入力欄を検索'),
         v.metadata({ exampleValues: ['メールアドレス', 'パスワード'] }),
       ),
       value: FillValueSchema,
     }),
   }),
-  v.metadata({ description: 'Fill element specified by text' }),
+  v.metadata({ description: 'Fill field specified by label' }),
   v.transform((input): FillWithInteractableText => {
     // Branded Typeを適用（InteractableTextBrandedSchemaを通す）
     const parsed = v.parse(InteractableTextBrandedSchema, input.fill.text);

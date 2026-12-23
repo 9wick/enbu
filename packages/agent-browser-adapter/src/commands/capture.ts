@@ -33,14 +33,15 @@ export const browserScreenshot = (
 /**
  * ページの構造をスナップショットとして取得する
  *
- * @param options - 実行オプション
+ * @param options - 操作対象だけを取得する場合は interactive を指定する。
  * @returns 成功時: SnapshotData、失敗時: AgentBrowserError
  */
-export const browserSnapshot = (
-  options: ExecuteOptions = {},
-): ResultAsync<SnapshotData, AgentBrowserError> =>
-  executeCommand('snapshot', ['--json'], options).andThen((stdout) =>
-    validateAndExtractData(stdout, SnapshotDataSchema, 'snapshot'),
+export const browserSnapshot = ({
+  interactive,
+  ...options
+}: ExecuteOptions & { interactive?: boolean } = {}): ResultAsync<SnapshotData, AgentBrowserError> =>
+  executeCommand('snapshot', interactive ? ['-i', '--json'] : ['--json'], options).andThen(
+    (stdout) => validateAndExtractData(stdout, SnapshotDataSchema, 'snapshot'),
   );
 
 /**

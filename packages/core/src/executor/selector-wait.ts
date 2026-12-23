@@ -62,7 +62,7 @@ type MatchResult =
  * @returns マッチする場合はtrue
  */
 const isMatchingElement = (ref: { name: string; role: string }, text: string): boolean => {
-  return ref.name.includes(text) || ref.role === text || ref.name === text;
+  return ref.name.includes(text) || ref.role === text;
 };
 
 /**
@@ -91,45 +91,49 @@ const findMatchingRefId = (text: string, refs: SnapshotRefs): MatchResult => {
  *
  * @param interactableText - インタラクティブ要素のテキストセレクタ
  * @param context - 実行コンテキスト
+ * @param interactive - 見出しなどを除き、操作可能な要素だけを検索するか
  * @returns CheckResult<RefSelector>を返すcheckFunc
  */
 const createTextToRefCheckFunc =
   (
     interactableText: InteractableTextSelector,
     context: ExecutionContext,
+    interactive: boolean,
   ): (() => ResultAsync<CheckResult<RefSelector>, AgentBrowserError>) =>
   () =>
-    browserSnapshot(context.executeOptions).map((snapshotOutput): CheckResult<RefSelector> => {
-      const matchResult = findMatchingRefId(interactableText, snapshotOutput.refs);
+    browserSnapshot({ ...context.executeOptions, interactive }).map(
+      (snapshotOutput): CheckResult<RefSelector> => {
+        const matchResult = findMatchingRefId(interactableText, snapshotOutput.refs);
 
-      return match(matchResult)
-        .with({ type: 'found' }, (r) => {
-          const refResult = asRefSelector(`@${r.refId}`);
-          return refResult.match(
-            (ref): CheckResult<RefSelector> => ({ type: 'found', value: ref }),
-            (error): CheckResult<RefSelector> => ({
-              type: 'error',
-              error: {
-                type: 'brand_validation_error' as const,
-                message: error.message,
-                field: error.field,
-                value: error.value,
-              },
-            }),
-          );
-        })
-        .with({ type: 'multiple' }, (r) => ({
-          type: 'error' as const,
-          error: {
-            type: 'command_execution_failed' as const,
-            message: `Selector "${interactableText}" matched ${r.refIds.length} elements. Use a more specific selector.`,
-            command: 'waitForText',
-            rawError: `Multiple matches: ${r.refIds.join(', ')}`,
-          },
-        }))
-        .with({ type: 'not_found' }, () => ({ type: 'not_found' as const }))
-        .exhaustive();
-    });
+        return match(matchResult)
+          .with({ type: 'found' }, (r) => {
+            const refResult = asRefSelector(`@${r.refId}`);
+            return refResult.match(
+              (ref): CheckResult<RefSelector> => ({ type: 'found', value: ref }),
+              (error): CheckResult<RefSelector> => ({
+                type: 'error',
+                error: {
+                  type: 'brand_validation_error' as const,
+                  message: error.message,
+                  field: error.field,
+                  value: error.value,
+                },
+              }),
+            );
+          })
+          .with({ type: 'multiple' }, (r) => ({
+            type: 'error' as const,
+            error: {
+              type: 'command_execution_failed' as const,
+              message: `Selector "${interactableText}" matched ${r.refIds.length} elements. Use a more specific selector.`,
+              command: 'waitForText',
+              rawError: `Multiple matches: ${r.refIds.join(', ')}`,
+            },
+          }))
+          .with({ type: 'not_found' }, () => ({ type: 'not_found' as const }))
+          .exhaustive();
+      },
+    );
 
 /**
  * CSSセレクタの要素が表示されるまで待機する
@@ -178,13 +182,15 @@ const waitForXpathSelector = (
  *
  * @param interactableText - インタラクティブ要素のテキストセレクタ
  * @param context - 実行コンテキスト
+ * @param interactive - 見出しなどを除き、操作可能な要素だけを検索するか
  * @returns 成功時: RefSelector、失敗時: AgentBrowserError
  */
 const waitForTextAndResolveRef = (
   interactableText: InteractableTextSelector,
   context: ExecutionContext,
+  interactive: boolean,
 ): ResultAsync<RefSelector, AgentBrowserError> => {
-  const checkFunc = createTextToRefCheckFunc(interactableText, context);
+  const checkFunc = createTextToRefCheckFunc(interactableText, context, interactive);
   return waitUntil(checkFunc, context, {
     selectorForError: interactableText,
     commandName: 'waitForText',
@@ -217,11 +223,13 @@ type SelectorSpec =
  *
  * @param spec - セレクタ指定
  * @param context - 実行コンテキスト
+ * @param interactive - 見出しなどを除き、操作可能な要素だけを検索するか
  * @returns 成功時: WaitResult、失敗時: AgentBrowserError
  */
 export const waitForSelector = (
   spec: SelectorSpec,
   context: ExecutionContext,
+  interactive = false,
 ): ResultAsync<WaitResult, AgentBrowserError> =>
   match(spec)
     .with({ css: P.string }, (s) =>
@@ -233,7 +241,7 @@ export const waitForSelector = (
       ),
     )
     .with({ interactableText: P.string }, (s) =>
-      waitForTextAndResolveRef(s.interactableText, context).map(
+      waitForTextAndResolveRef(s.interactableText, context, interactive).map(
         (ref): WaitResult => ({ type: 'ref', selector: ref }),
       ),
     )
