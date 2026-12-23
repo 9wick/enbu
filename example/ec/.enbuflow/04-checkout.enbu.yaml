@@ -13,7 +13,7 @@ steps:
   - fill:
       css: "#password"
       value: password123
-  - click: Sign In
+  - click: SIGN IN
   - wait:
       url: ${BASE_URL}/index.html
   - assertVisible: John Smith
@@ -22,13 +22,13 @@ steps:
   # Navigate to product detail page
   - click: Cashmere Wool Cardigan
   # Add to cart on product detail page
-  - click: Add to Cart
+  - click: ADD TO CART
   - assertVisible: has been added to your cart
   # Navigate to cart page (header cart link)
-  - click: Shopping Bag (
+  - click: SHOPPING BAG (
 
   # Proceed to checkout
-  - click: Proceed to Checkout
+  - click: PROCEED TO CHECKOUT
 
   # Verify checkout page is displayed
   - assertVisible: Checkout
@@ -52,7 +52,7 @@ steps:
   - assertVisible: Order Summary
 
   # Place order
-  - click: Place Order
+  - click: PLACE ORDER
 
   # Verify order completion page is displayed
   - assertVisible: Thank You

@@ -831,8 +831,7 @@ export const executeStep = async (
  * - not_found: セレクタがない
  */
 type ExtractSelectorResult =
-  | { readonly type: 'found'; readonly spec: SelectorSpec }
-  | { readonly type: 'not_found' };
+  { readonly type: 'found'; readonly spec: SelectorSpec } | { readonly type: 'not_found' };
 
 /**
  * コマンドからSelectorSpecを抽出する

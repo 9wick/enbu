@@ -24,17 +24,17 @@
   },
   "dependencies": {
     "@packages/agent-browser-adapter": "workspace:*",
-    "dotenv": "^17.2.3",
-    "glob": "^11.1.0",
-    "neverthrow": "^8.2.0",
-    "p-limit": "^7.2.0",
-    "ts-pattern": "^5.9.0",
-    "valibot": "^1.2.0",
-    "yaml": "^2.8.2"
+    "dotenv": "18.0.10",
+    "glob": "15.0.10",
+    "neverthrow": "8.2.0",
+    "p-limit": "7.3.3",
+    "ts-pattern": "5.9.2",
+    "valibot": "1.6.0",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@packages/config": "workspace:*",
-    "@types/node": "^22.14.1",
-    "@valibot/to-json-schema": "^1.5.0"
+    "@types/node": "22.20.8",
+    "@valibot/to-json-schema": "1.8.1"
   }
 }

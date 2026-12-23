@@ -4,7 +4,8 @@
  * ブラウザ要素との対話に関するコマンドを提供する。
  */
 
-import type { ResultAsync } from 'neverthrow';
+import * as v from 'valibot';
+import { errAsync, type ResultAsync } from 'neverthrow';
 import { executeCommand } from '../executor';
 import type { EmptyData } from '../schemas';
 import { EmptyDataSchema } from '../schemas';
@@ -84,16 +85,45 @@ export const browserFill = (
 /**
  * ラベルに対応する入力欄を待機して値を置き換える。
  * 日時欄など snapshot に親の ref がない場合も同じ方法で解決する。
- * 同名の入力欄が複数ある場合は agent-browser のエラーをそのまま返す。
+ * agent-browser 0.45 の find は最初の候補に入力するため、事前にラベルの重複を検出する。
  */
 export const browserFillByLabel = (
   label: InteractableTextSelector,
   value: string,
   options: ExecuteOptions,
 ): ResultAsync<EmptyData, AgentBrowserError> =>
-  executeCommand('find', ['label', label, 'fill', value, '--json'], options).andThen((stdout) =>
-    validateAndExtractData(stdout, EmptyDataSchema, 'find'),
-  );
+  executeCommand(
+    'eval',
+    [
+      `(() => {
+      const name = ${JSON.stringify(label)};
+      const controls = new Set();
+      for (const item of document.querySelectorAll('label')) {
+        if (item.control && item.textContent.trim().includes(name)) controls.add(item.control);
+      }
+      for (const item of document.querySelectorAll('input[aria-label], textarea[aria-label]')) {
+        if (item.getAttribute('aria-label').includes(name)) controls.add(item);
+      }
+      return controls.size;
+    })()`,
+      '--json',
+    ],
+    options,
+  )
+    .andThen((stdout) => validateAndExtractData(stdout, v.object({ result: v.number() }), 'eval'))
+    .andThen(({ result }) => {
+      if (result > 1) {
+        const message = `Label "${label}" matched ${result} elements. Use a more specific selector.`;
+        return errAsync<string, AgentBrowserError>({
+          type: 'command_execution_failed',
+          command: 'find',
+          message,
+          rawError: message,
+        });
+      }
+      return executeCommand('find', ['label', label, 'fill', value, '--json'], options);
+    })
+    .andThen((stdout) => validateAndExtractData(stdout, EmptyDataSchema, 'find'));
 
 /**
  * 指定したキーボードキーを押す

@@ -15,11 +15,10 @@ Webブラウザ向けのシンプルなE2Eテストフレームワーク。YAML�
 
 ## 前提条件
 
-agent-browserがインストールされている必要があります。
+Node.js 22 以上が必要です。enbu は依存関係として agent-browser をインストールします。Chrome がない環境では、次のコマンドでブラウザをインストールしてください。
 
 ```bash
-# agent-browserのインストール（事前に必要）
-npm install -g agent-browser
+npx agent-browser@0.45.1 install
 ```
 
 ## インストール
@@ -81,6 +80,7 @@ steps:
 ### クリック
 
 `click` はボタンやリンクなどの操作対象から探します。同名の見出しは候補に含めません。操作対象が複数一致すると、クリックせずに失敗します。
+`click` と `assertVisible` では、ブラウザに表示される大文字・小文字に合わせてください。CSS で「Sign In」が「SIGN IN」と表示される場合、フローには `SIGN IN` と記述します。
 
 ```yaml
 steps:
@@ -316,13 +316,10 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-
-      - name: Install agent-browser
-        run: npm install -g agent-browser
+          node-version: '24'
 
       - name: Install browsers
-        run: agent-browser install --with-deps
+        run: npx agent-browser@0.45.1 install --with-deps
 
       - name: Run E2E tests
         run: npx enbu

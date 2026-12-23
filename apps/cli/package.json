@@ -46,12 +46,14 @@
     "start": "node ./dist/main.mjs"
   },
   "dependencies": {
-    "ts-pattern": "^5.9.0"
+    "agent-browser": "0.45.1",
+    "ts-pattern": "5.9.2"
   },
   "devDependencies": {
+    "@packages/agent-browser-adapter": "workspace:*",
     "@packages/config": "workspace:*",
     "@packages/core": "workspace:*",
-    "@types/node": "^22.14.1",
-    "neverthrow": "^8.2.0"
+    "@types/node": "22.20.8",
+    "neverthrow": "8.2.0"
   }
 }
