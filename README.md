@@ -17,11 +17,10 @@ A simple E2E testing framework for web browsers. Define test flows in YAML forma
 
 ## Prerequisites
 
-You must have agent-browser installed.
+Use Node.js 22 or later. enbu installs agent-browser as a dependency. If Chrome is unavailable, install a browser with the following command.
 
 ```bash
-# Install agent-browser (required)
-npm install -g agent-browser
+npx agent-browser@0.45.1 install
 ```
 
 ## Installation
@@ -83,6 +82,7 @@ steps:
 ### Click
 
 `click` searches interactive elements such as buttons and links. It ignores headings and fails without clicking if multiple controls match.
+For `click` and `assertVisible`, match the capitalization shown in the browser. If CSS displays “Sign In” as “SIGN IN”, use `SIGN IN` in the flow.
 
 ```yaml
 steps:
@@ -318,13 +318,10 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-
-      - name: Install agent-browser
-        run: npm install -g agent-browser
+          node-version: '24'
 
       - name: Install browsers
-        run: agent-browser install --with-deps
+        run: npx agent-browser@0.45.1 install --with-deps
 
       - name: Run E2E tests
         run: npx enbu

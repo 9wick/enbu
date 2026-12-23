@@ -70,8 +70,10 @@ const isMatchingElement = (ref: { name: string; role: string }, text: string): b
  * @param refs - snapshotから取得した要素参照マップ
  * @returns マッチ結果
  */
-const findMatchingRefId = (text: string, refs: SnapshotRefs): MatchResult => {
+const findMatchingRefId = (text: string, refs: SnapshotRefs, interactive: boolean): MatchResult => {
   const matchedRefIds = Object.entries(refs)
+    // agent-browser 0.45 は -i でも見出しに参照を付けるため、操作対象から除く。
+    .filter(([, ref]) => !interactive || ref.role !== 'heading')
     .filter(([, ref]) => isMatchingElement(ref, text))
     .map(([refId]) => refId);
 
@@ -101,7 +103,7 @@ const createTextToRefCheckFunc =
   () =>
     browserSnapshot({ ...context.executeOptions, interactive }).map(
       (snapshotOutput): CheckResult<RefSelector> => {
-        const matchResult = findMatchingRefId(interactableText, snapshotOutput.refs);
+        const matchResult = findMatchingRefId(interactableText, snapshotOutput.refs, interactive);
 
         return match(matchResult)
           .with({ type: 'found' }, (r) => {

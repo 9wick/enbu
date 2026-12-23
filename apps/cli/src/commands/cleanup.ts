@@ -6,6 +6,7 @@
  */
 
 import { type Result, ResultAsync, ok, err, okAsync, fromThrowable } from 'neverthrow';
+import { agentBrowserLauncher } from '@packages/agent-browser-adapter';
 import { spawn } from 'node:child_process';
 import type { CliError } from '../types';
 import { OutputFormatter } from '../output/formatter';
@@ -52,7 +53,6 @@ const execCommand = (command: string, args: string[]): ResultAsync<string, CliEr
     new Promise<Result<string, CliError>>((resolve) => {
       const proc = spawn(command, args, {
         stdio: ['ignore', 'pipe', 'pipe'],
-        shell: true,
       });
 
       let stdout = '';
@@ -127,7 +127,7 @@ const extractSessions = (response: SessionListResponse): Result<string[], CliErr
  * @returns 成功時: 全セッション名の配列、失敗時: CliError
  */
 const listAllSessions = (): ResultAsync<string[], CliError> => {
-  return execCommand('npx', ['agent-browser', 'session', 'list', '--json'])
+  return execCommand(process.execPath, [agentBrowserLauncher, 'session', 'list', '--json'])
     .andThen((json) => parseSessionListJson(json))
     .andThen(extractSessions);
 };
@@ -145,7 +145,7 @@ const filterEnbuSessions = (sessions: string[]): string[] => {
 /**
  * 単一のセッションをクローズする
  *
- * npx agent-browser --session <name> close を実行してセッションを終了する。
+ * agent-browser --session <name> close を実行してセッションを終了する。
  *
  * @param sessionName - クローズするセッション名
  * @param formatter - 出力フォーマッター
@@ -155,7 +155,12 @@ const cleanupSession = async (
   sessionName: string,
   formatter: OutputFormatter,
 ): Promise<boolean> => {
-  const result = await execCommand('npx', ['agent-browser', '--session', sessionName, 'close']);
+  const result = await execCommand(process.execPath, [
+    agentBrowserLauncher,
+    '--session',
+    sessionName,
+    'close',
+  ]);
 
   return result.match(
     () => {
@@ -207,9 +212,9 @@ const cleanupAllSessions = async (
  *
  * enbu-* プレフィックスを持つagent-browserセッションを一括クリーンアップする。
  * 以下の処理を順次実行する:
- * 1. npx agent-browser session list --json でセッション一覧を取得
+ * 1. agent-browser session list --json でセッション一覧を取得
  * 2. enbu-* プレフィックスでフィルタリング
- * 3. 各セッションに対して npx agent-browser --session <name> close を実行
+ * 3. 各セッションに対して agent-browser --session <name> close を実行
  * 4. 成功・失敗の数を集計して表示
  *
  * @param args - cleanupコマンドの引数

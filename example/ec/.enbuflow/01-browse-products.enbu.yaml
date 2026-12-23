@@ -38,4 +38,4 @@ steps:
   # Verify product detail page is displayed (product description and cart button)
   - wait:
       text: premium cashmere wool
-  - assertVisible: Add to Cart
+  - assertVisible: ADD TO CART
