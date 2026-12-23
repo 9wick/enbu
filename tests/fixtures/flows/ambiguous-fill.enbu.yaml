@@ -1,0 +1,5 @@
+steps:
+  - open: http://localhost:8082/reservation.html
+  - fill:
+      text: 担当者
+      value: 山田太郎

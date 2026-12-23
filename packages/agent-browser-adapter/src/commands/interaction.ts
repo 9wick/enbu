@@ -8,7 +8,13 @@ import type { ResultAsync } from 'neverthrow';
 import { executeCommand } from '../executor';
 import type { EmptyData } from '../schemas';
 import { EmptyDataSchema } from '../schemas';
-import type { AgentBrowserError, CliSelector, ExecuteOptions, KeyboardKey } from '../types';
+import type {
+  AgentBrowserError,
+  CliSelector,
+  ExecuteOptions,
+  InteractableTextSelector,
+  KeyboardKey,
+} from '../types';
 import { validateAndExtractData } from '../validator';
 
 /**
@@ -73,6 +79,20 @@ export const browserFill = (
 ): ResultAsync<EmptyData, AgentBrowserError> =>
   executeCommand('fill', [selector, value, '--json'], options).andThen((stdout) =>
     validateAndExtractData(stdout, EmptyDataSchema, 'fill'),
+  );
+
+/**
+ * ラベルに対応する入力欄を待機して値を置き換える。
+ * 日時欄など snapshot に親の ref がない場合も同じ方法で解決する。
+ * 同名の入力欄が複数ある場合は agent-browser のエラーをそのまま返す。
+ */
+export const browserFillByLabel = (
+  label: InteractableTextSelector,
+  value: string,
+  options: ExecuteOptions,
+): ResultAsync<EmptyData, AgentBrowserError> =>
+  executeCommand('find', ['label', label, 'fill', value, '--json'], options).andThen((stdout) =>
+    validateAndExtractData(stdout, EmptyDataSchema, 'find'),
   );
 
 /**

@@ -82,6 +82,8 @@ steps:
 
 ### Click
 
+`click` searches interactive elements such as buttons and links. It ignores headings and fails without clicking if multiple controls match.
+
 ```yaml
 steps:
   # Text selector
@@ -93,6 +95,8 @@ steps:
 ```
 
 ### Text Input
+
+Use the field label for `fill.text`, including for date and time inputs. Use `css` or `xpath` for fields with missing or ambiguous labels.
 
 ```yaml
 steps:

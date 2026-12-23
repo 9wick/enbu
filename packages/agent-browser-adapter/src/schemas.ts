@@ -55,7 +55,8 @@ const SnapshotRefSchema = v.object({
  */
 export const SnapshotDataSchema = v.object({
   snapshot: v.string(),
-  refs: v.record(v.string(), SnapshotRefSchema),
+  // agent-browser は操作対象がまだないとき refs 自体を省略する。
+  refs: v.optional(v.record(v.string(), SnapshotRefSchema), () => ({})),
 });
 
 /**
