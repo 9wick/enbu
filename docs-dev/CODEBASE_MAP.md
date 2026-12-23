@@ -412,13 +412,7 @@ StepResult
 4. `apps/vscode-extension/src/stepHighlighter.ts`: ハイライト表示
 
 ### リリースするには
-```bash
-# バージョン更新 + CHANGELOG生成 + タグ作成
-pnpm exec nx release --version=patch  # or minor, major
-
-# GitHubにプッシュ（GitHub Actionsが自動でnpm公開）
-git push && git push --tags
-```
+`main` から `release` への Release PR でバージョンと公開内容を指定します。詳細は [CLI のリリース手順](development/release.md) を参照してください。
 
 ## Tech Stack
 

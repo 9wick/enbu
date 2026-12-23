@@ -211,11 +211,6 @@ describe('showVersion', () => {
     showVersion();
 
     // Assert
-    // __VERSION__はビルド時に埋め込まれるため、
-    // テスト時には実際のバージョン文字列が出力される
-    expect(stdoutCalls).toHaveLength(1);
-    // セマンティックバージョニング形式（X.Y.Z）を検証
-    // 例: 0.0.0, 1.2.3, 10.20.30
-    expect(stdoutCalls[0]).toMatch(/^\d+\.\d+\.\d+\n$/);
+    expect(stdoutCalls).toEqual([`${__VERSION__}\n`]);
   });
 });

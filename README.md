@@ -1,6 +1,6 @@
 # enbu
 
-[日本語版 README](./README-ja.md)
+[日本語版 README](https://github.com/9wick/enbu/README-ja.md)
 
 > In martial arts, Enbu (演武) is a choreographed demonstration where practitioners perform predefined sequences of techniques. Similarly, Enbu lets you define test sequences in YAML and performs them in the browser — a rehearsal before production.
 
@@ -17,11 +17,10 @@ A simple E2E testing framework for web browsers. Define test flows in YAML forma
 
 ## Prerequisites
 
-You must have agent-browser installed.
+Use Node.js 22 or later. enbu installs agent-browser as a dependency. If Chrome is unavailable, install a browser with the following command.
 
 ```bash
-# Install agent-browser (required)
-npm install -g agent-browser
+npx agent-browser@0.45.1 install
 ```
 
 ## Installation
@@ -52,10 +51,10 @@ steps:
   - open: https://example.com/login
   - click: Login
   - fill:
-      selector: Email
+      text: Email
       value: user@example.com
   - fill:
-      selector: Password
+      text: Password
       value: password123
   - click: Submit
   - assertVisible: Dashboard
@@ -82,28 +81,33 @@ steps:
 
 ### Click
 
+`click` searches interactive elements such as buttons and links. It ignores headings and fails without clicking if multiple controls match.
+For `click` and `assertVisible`, match the capitalization shown in the browser. If CSS displays “Sign In” as “SIGN IN”, use `SIGN IN` in the flow.
+
 ```yaml
 steps:
-  # Semantic selector (text, label, ARIA role, etc.)
+  # Text selector
   - click: Login
 
   # CSS selector
-  - click: "#submit-button"
-  - click: "[data-testid='add-to-cart']"
+  - click:
+      css: "#submit-button"
 ```
 
 ### Text Input
+
+Use the field label for `fill.text`, including for date and time inputs. Use `css` or `xpath` for fields with missing or ambiguous labels.
 
 ```yaml
 steps:
   # fill: Clear input field then type
   - fill:
-      selector: Username
+      text: Username
       value: John Doe
 
   # type: Append to existing text
   - type:
-      selector: Search box
+      text: Search box
       value: Additional text
 ```
 
@@ -136,7 +140,7 @@ steps:
 
   # Assert checkbox is not checked
   - assertChecked:
-      selector: Optional feature
+      text: Optional feature
       checked: false
 ```
 
@@ -152,15 +156,6 @@ steps:
       path: ./screenshots/fullpage.png
       full: true
 ```
-
-### Snapshot (for debugging)
-
-```yaml
-steps:
-  - snapshot: {}
-```
-
-Captures the accessibility tree of the current page. Useful for debugging element selection.
 
 ### Scroll
 
@@ -184,7 +179,7 @@ steps:
 
   # Wait for element to be visible
   - wait:
-      selector: "#loading-complete"
+      css: "#loading-complete"
 
   # Wait for text to appear
   - wait:
@@ -245,9 +240,11 @@ Each example includes a working Express server and `.enbuflow/` test files. See 
 You can use environment variables in your flows:
 
 ```yaml
+env:
+  PASSWORD: secret123
 steps:
   - fill:
-      selector: Password
+      text: Password
       value: ${PASSWORD}
 ```
 
@@ -265,8 +262,12 @@ npx enbu --env PASSWORD=secret123
 ```yaml
 env:
   BASE_URL: https://staging.example.com
+  PASSWORD: secret123
 steps:
   - open: ${BASE_URL}/login
+  - fill:
+      text: Password
+      value: ${PASSWORD}
 ```
 
 ## CLI Options
@@ -317,13 +318,10 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-
-      - name: Install agent-browser
-        run: npm install -g agent-browser
+          node-version: '24'
 
       - name: Install browsers
-        run: agent-browser install --with-deps
+        run: npx agent-browser@0.45.1 install --with-deps
 
       - name: Run E2E tests
         run: npx enbu

@@ -151,9 +151,7 @@ export type NoCallback = typeof NO_CALLBACK;
  * - default: デフォルトのプレフィックス 'enbu' を使用
  */
 export type SessionSpec =
-  | { type: 'name'; value: string }
-  | { type: 'prefix'; value: string }
-  | { type: 'default' };
+  { type: 'name'; value: string } | { type: 'prefix'; value: string } | { type: 'default' };
 
 /**
  * フロー実行時のオプション

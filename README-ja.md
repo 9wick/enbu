@@ -15,11 +15,10 @@ Webブラウザ向けのシンプルなE2Eテストフレームワーク。YAML�
 
 ## 前提条件
 
-agent-browserがインストールされている必要があります。
+Node.js 22 以上が必要です。enbu は依存関係として agent-browser をインストールします。Chrome がない環境では、次のコマンドでブラウザをインストールしてください。
 
 ```bash
-# agent-browserのインストール（事前に必要）
-npm install -g agent-browser
+npx agent-browser@0.45.1 install
 ```
 
 ## インストール
@@ -50,10 +49,10 @@ steps:
   - open: https://example.com/login
   - click: ログイン
   - fill:
-      selector: メールアドレス
+      text: メールアドレス
       value: user@example.com
   - fill:
-      selector: パスワード
+      text: パスワード
       value: password123
   - click: 送信
   - assertVisible: ダッシュボード
@@ -80,28 +79,33 @@ steps:
 
 ### クリック
 
+`click` はボタンやリンクなどの操作対象から探します。同名の見出しは候補に含めません。操作対象が複数一致すると、クリックせずに失敗します。
+`click` と `assertVisible` では、ブラウザに表示される大文字・小文字に合わせてください。CSS で「Sign In」が「SIGN IN」と表示される場合、フローには `SIGN IN` と記述します。
+
 ```yaml
 steps:
-  # セマンティックセレクタ（テキスト、ラベル、ARIAロール等）
+  # テキストセレクタ（テキスト、ラベル、ARIAロール等）
   - click: ログイン
 
   # CSSセレクタ
-  - click: "#submit-button"
-  - click: "[data-testid='add-to-cart']"
+  - click: 
+      css: "#submit-button"
 ```
 
 ### テキスト入力
+
+`fill` の `text` には入力欄のラベルを指定します。日時欄にも同じ書き方を使えます。ラベルがない場合や同じラベルが複数ある場合は、`css` または `xpath` で指定してください。
 
 ```yaml
 steps:
   # fill: 入力欄をクリアしてから入力
   - fill:
-      selector: ユーザー名
+      text: ユーザー名
       value: 山田太郎
 
   # type: 既存テキストに追記
   - type:
-      selector: 検索欄
+      text: 検索欄
       value: 追加テキスト
 ```
 
@@ -134,7 +138,7 @@ steps:
 
   # チェックボックスがチェックされていないことを確認
   - assertChecked:
-      selector: オプション
+      text: オプション
       checked: false
 ```
 
@@ -150,15 +154,6 @@ steps:
       path: ./screenshots/fullpage.png
       full: true
 ```
-
-### スナップショット（デバッグ用）
-
-```yaml
-steps:
-  - snapshot: {}
-```
-
-現在のページのアクセシビリティツリーを取得します。デバッグ時に要素の確認に使用します。
 
 ### スクロール
 
@@ -182,7 +177,7 @@ steps:
 
   # 要素が表示されるまで待機
   - wait:
-      selector: "#loading-complete"
+      css: "#loading-complete"
 
   # テキストが表示されるまで待機
   - wait:
@@ -243,9 +238,11 @@ steps:
 フロー内で環境変数を使用できます：
 
 ```yaml
+env:
+  PASSWORD: secret123
 steps:
   - fill:
-      selector: パスワード
+      text: パスワード
       value: ${PASSWORD}
 ```
 
@@ -263,8 +260,12 @@ npx enbu --env PASSWORD=secret123
 ```yaml
 env:
   BASE_URL: https://staging.example.com
+  PASSWORD: secret123
 steps:
   - open: ${BASE_URL}/login
+  - fill:
+      text: パスワード
+      value: ${PASSWORD}
 ```
 
 ## CLI オプション
@@ -315,13 +316,10 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-
-      - name: Install agent-browser
-        run: npm install -g agent-browser
+          node-version: '24'
 
       - name: Install browsers
-        run: agent-browser install --with-deps
+        run: npx agent-browser@0.45.1 install --with-deps
 
       - name: Run E2E tests
         run: npx enbu

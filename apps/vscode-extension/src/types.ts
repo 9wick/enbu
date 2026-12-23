@@ -71,7 +71,4 @@ export type FlowCompleteMessage = {
  * CLIから出力される全ての進捗メッセージの型。
  */
 export type ProgressMessage =
-  | FlowStartMessage
-  | StepStartMessage
-  | StepCompleteMessage
-  | FlowCompleteMessage;
+  FlowStartMessage | StepStartMessage | StepCompleteMessage | FlowCompleteMessage;

@@ -2,6 +2,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
 
   "formatter": {
+    "includes": ["**", "!**/*.{md,yml,yaml}"],
     "enabled": true,
     "formatWithErrors": false,
     "attributePosition": "auto",

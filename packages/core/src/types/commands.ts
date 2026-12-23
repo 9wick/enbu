@@ -70,7 +70,8 @@ export type SelectorSpec = InteractableSelectorSpec | AnySelectorSpec;
  * waitForSelectorで要素の存在を確認した後、CLIに渡すセレクタ。
  * - css/xpath: そのまま使用
  * - ref: interactableTextセレクタがsnapshotで解決された結果（@e1形式）
- * - anyText/interactableText: assertVisible/assertNotVisible/scrollIntoView用。
+ * - interactableText: fill ではラベルとして直接渡す。
+ * - anyText: assertVisible/assertNotVisible/scrollIntoView用。
  *            browserWaitForTextで直接確認するため、anyText/interactableTextのまま保持する。
  */
 export type ResolvedSelectorSpec =
@@ -131,6 +132,25 @@ export type ClickCommand = {
 } & InteractableSelectorSpec;
 
 /**
+ * 要素をダブルクリック
+ *
+ * @example
+ * // YAML:
+ * // - dblclick:
+ * //     css: "#edit-button"
+ * { command: 'dblclick', css: '#edit-button' }
+ *
+ * @example
+ * // YAML:
+ * // - dblclick:
+ * //     interactableText: "編集"
+ * { command: 'dblclick', interactableText: '編集' }
+ */
+export type DblclickCommand = {
+  command: 'dblclick';
+} & InteractableSelectorSpec;
+
+/**
  * テキストを入力（既存のテキストをクリアしない）
  *
  * @example
@@ -173,6 +193,30 @@ export type PressCommand = {
 };
 
 /**
+ * キーボードキーを押下する（押したまま）
+ *
+ * @example
+ * // YAML: - keydown: Shift
+ * { command: 'keydown', key: 'Shift' }
+ */
+export type KeydownCommand = {
+  command: 'keydown';
+  key: KeyboardKey;
+};
+
+/**
+ * キーボードキーを離す
+ *
+ * @example
+ * // YAML: - keyup: Shift
+ * { command: 'keyup', key: 'Shift' }
+ */
+export type KeyupCommand = {
+  command: 'keyup';
+  key: KeyboardKey;
+};
+
+/**
  * 要素にホバー
  *
  * @example
@@ -183,6 +227,25 @@ export type PressCommand = {
  */
 export type HoverCommand = {
   command: 'hover';
+} & InteractableSelectorSpec;
+
+/**
+ * 要素にフォーカス
+ *
+ * @example
+ * // YAML:
+ * // - focus:
+ * //     css: "#email"
+ * { command: 'focus', css: '#email' }
+ *
+ * @example
+ * // YAML:
+ * // - focus:
+ * //     interactableText: "入力欄ラベル"
+ * { command: 'focus', interactableText: '入力欄ラベル' }
+ */
+export type FocusCommand = {
+  command: 'focus';
 } & InteractableSelectorSpec;
 
 /**
@@ -277,6 +340,18 @@ export type ScreenshotCommand = {
 };
 
 /**
+ * PDFを保存
+ *
+ * @example
+ * // YAML: - pdf: ./result.pdf
+ * { command: 'pdf', path: './result.pdf' }
+ */
+export type PdfCommand = {
+  command: 'pdf';
+  path: FilePath;
+};
+
+/**
  * JavaScriptを実行
  *
  * @example
@@ -350,25 +425,119 @@ export type AssertCheckedCommand = {
 } & InteractableSelectorSpec;
 
 /**
+ * チェックボックスをチェックする
+ *
+ * @example
+ * // YAML: - check: "利用規約に同意する"
+ * { command: 'check', interactableText: '利用規約に同意する' }
+ *
+ * @example
+ * // YAML:
+ * // - check:
+ * //     css: "#agree-terms"
+ * { command: 'check', css: '#agree-terms' }
+ */
+export type CheckCommand = {
+  command: 'check';
+} & InteractableSelectorSpec;
+
+/**
+ * チェックボックスのチェックを外す
+ *
+ * @example
+ * // YAML: - uncheck: "メール配信を希望する"
+ * { command: 'uncheck', interactableText: 'メール配信を希望する' }
+ *
+ * @example
+ * // YAML:
+ * // - uncheck:
+ * //     css: "#newsletter"
+ * { command: 'uncheck', css: '#newsletter' }
+ */
+export type UncheckCommand = {
+  command: 'uncheck';
+} & InteractableSelectorSpec;
+
+/**
+ * 要素をドラッグ&ドロップ
+ *
+ * @example
+ * // YAML:
+ * // - drag:
+ * //     source:
+ * //       css: "#draggable"
+ * //     target:
+ * //       css: "#droppable"
+ * { command: 'drag', source: { css: '#draggable' }, target: { css: '#droppable' } }
+ *
+ * @example
+ * // YAML:
+ * // - drag:
+ * //     source:
+ * //       interactableText: "ドラッグ要素"
+ * //     target:
+ * //       interactableText: "ドロップ先"
+ * { command: 'drag', source: { interactableText: 'ドラッグ要素' }, target: { interactableText: 'ドロップ先' } }
+ */
+export type DragCommand = {
+  command: 'drag';
+  source: InteractableSelectorSpec;
+  target: InteractableSelectorSpec;
+};
+
+/**
+ * ファイルをアップロード
+ *
+ * @example
+ * // YAML:
+ * // - upload:
+ * //     css: "input[type='file']"
+ * //     files: "/path/to/file.pdf"
+ * { command: 'upload', css: 'input[type="file"]', files: '/path/to/file.pdf' }
+ *
+ * @example
+ * // YAML:
+ * // - upload:
+ * //     text: "ファイル選択"
+ * //     files:
+ * //       - "/path/to/file1.pdf"
+ * //       - "/path/to/file2.jpg"
+ * { command: 'upload', interactableText: 'ファイル選択', files: ['/path/to/file1.pdf', '/path/to/file2.jpg'] }
+ */
+export type UploadCommand = {
+  command: 'upload';
+  files: FilePath | FilePath[];
+} & InteractableSelectorSpec;
+
+/**
  * 全てのコマンド型のユニオン
  */
 export type Command =
   | OpenCommand
   | ClickCommand
+  | DblclickCommand
   | TypeCommand
   | FillCommand
   | PressCommand
+  | KeydownCommand
+  | KeyupCommand
   | HoverCommand
+  | FocusCommand
   | SelectCommand
   | ScrollCommand
   | ScrollIntoViewCommand
   | WaitCommand
   | ScreenshotCommand
+  | PdfCommand
   | EvalCommand
   | AssertVisibleCommand
   | AssertNotVisibleCommand
   | AssertEnabledCommand
-  | AssertCheckedCommand;
+  | AssertCheckedCommand
+  | CheckCommand
+  | UncheckCommand
+  | DragCommand
+  | UploadCommand;
 
 // ==========================================
 // 解決済みコマンド型定義（executor実行時）
@@ -378,6 +547,11 @@ export type Command =
 /** 解決済みClickCommand */
 export type ResolvedClickCommand = {
   command: 'click';
+} & ResolvedSelectorSpec;
+
+/** 解決済みDblclickCommand */
+export type ResolvedDblclickCommand = {
+  command: 'dblclick';
 } & ResolvedSelectorSpec;
 
 /** 解決済みTypeCommand */
@@ -395,6 +569,11 @@ export type ResolvedFillCommand = {
 /** 解決済みHoverCommand */
 export type ResolvedHoverCommand = {
   command: 'hover';
+} & ResolvedSelectorSpec;
+
+/** 解決済みFocusCommand */
+export type ResolvedFocusCommand = {
+  command: 'focus';
 } & ResolvedSelectorSpec;
 
 /** 解決済みSelectCommand */
@@ -430,31 +609,63 @@ export type ResolvedAssertCheckedCommand = {
   checked: boolean | UseDefault;
 } & ResolvedSelectorSpec;
 
+/** 解決済みCheckCommand */
+export type ResolvedCheckCommand = {
+  command: 'check';
+} & ResolvedSelectorSpec;
+
+/** 解決済みUncheckCommand */
+export type ResolvedUncheckCommand = {
+  command: 'uncheck';
+} & ResolvedSelectorSpec;
+
+/** 解決済みDragCommand */
+export type ResolvedDragCommand = {
+  command: 'drag';
+  source: ResolvedSelectorSpec;
+  target: ResolvedSelectorSpec;
+};
+
+/** 解決済みUploadCommand */
+export type ResolvedUploadCommand = {
+  command: 'upload';
+  files: FilePath | FilePath[];
+} & ResolvedSelectorSpec;
+
 /**
  * 解決済みコマンド型のユニオン
  *
  * executor層でコマンドハンドラに渡される型。
  * セレクタを持つコマンドはResolvedSelectorSpecを使用。
- * セレクタを持たないコマンド（open, press, scroll, wait, screenshot, eval）は
+ * セレクタを持たないコマンド（open, press, keydown, keyup, scroll, wait, screenshot, pdf, eval）は
  * そのまま使用される。
  */
 export type ResolvedCommand =
   | OpenCommand
   | ResolvedClickCommand
+  | ResolvedDblclickCommand
   | ResolvedTypeCommand
   | ResolvedFillCommand
   | PressCommand
+  | KeydownCommand
+  | KeyupCommand
   | ResolvedHoverCommand
+  | ResolvedFocusCommand
   | ResolvedSelectCommand
   | ScrollCommand
   | ResolvedScrollIntoViewCommand
   | WaitCommand
   | ScreenshotCommand
+  | PdfCommand
   | EvalCommand
   | ResolvedAssertVisibleCommand
   | ResolvedAssertNotVisibleCommand
   | ResolvedAssertEnabledCommand
-  | ResolvedAssertCheckedCommand;
+  | ResolvedAssertCheckedCommand
+  | ResolvedCheckCommand
+  | ResolvedUncheckCommand
+  | ResolvedDragCommand
+  | ResolvedUploadCommand;
 
 // ==========================================
 // Raw型定義（YAMLパース直後の未検証型）

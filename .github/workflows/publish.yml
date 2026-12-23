@@ -1,0 +1,85 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [closed]
+    branches: [release]
+
+permissions:
+  contents: write # to tag staging versions and record the release
+  id-token: write # npm Trusted Publishing
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ github.event_name == 'push' || github.event.pull_request.merged == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - id: release
+        uses: 9wick/release-flow/resolve@068cdf82d8673008a7eb2e89b72709cfa14a41de # v1
+        with:
+          production-branch: release
+          staging-branch: main
+          staging-prerelease: beta
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.release.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+
+      # CLI はビルド時に package.json のバージョンを埋め込みます。
+      - name: Set CLI version
+        working-directory: apps/cli
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: npm pkg set "version=$VERSION"
+
+      - run: pnpm run build
+      - run: pnpm run test:integration
+      - name: Pack CLI
+        working-directory: apps/cli
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          test "$(node dist/main.mjs --version)" = "$VERSION"
+          pnpm pack --out package.tgz
+
+      # GitHub Release 作成だけが失敗した場合も同じ実行を再試行できます。
+      - name: Publish to npm
+        working-directory: apps/cli
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          DIST_TAG: ${{ steps.release.outputs.environment == 'prod' && 'latest' || 'beta' }}
+        run: |
+          versions=$(npm view enbu versions --json)
+          if jq -e --arg version "$VERSION" 'index($version) != null' <<< "$versions" > /dev/null; then
+            echo "enbu@$VERSION is already published"
+          else
+            npm publish package.tgz --provenance --access public --tag "$DIST_TAG"
+          fi
+
+      - name: Record the release
+        if: ${{ steps.release.outputs.environment == 'prod' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.release.outputs.tag }}
+          SHA: ${{ steps.release.outputs.sha }}
+          NOTES: ${{ steps.release.outputs.notes }}
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --target "$SHA" --title "$TAG" --notes "$NOTES"

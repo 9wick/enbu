@@ -1,3 +1,4 @@
+import { agentBrowserLauncher } from './launcher';
 import { spawn } from 'node:child_process';
 import { type Result, ResultAsync, err, ok } from 'neverthrow';
 import type { AgentBrowserError } from './types';
@@ -5,7 +6,7 @@ import type { AgentBrowserError } from './types';
 /**
  * agent-browserがインストールされているか確認する
  *
- * `npx agent-browser --help` を実行し、exitCode で判定する。
+ * `agent-browser --help` を実行し、exitCode で判定する。
  * - exitCode 0 → ok("agent-browser is installed")
  * - exitCode !== 0 または ENOENT → err({ type: 'not_installed', ... })
  *
@@ -14,9 +15,8 @@ import type { AgentBrowserError } from './types';
 export const checkAgentBrowser = (): ResultAsync<string, AgentBrowserError> =>
   ResultAsync.fromPromise<Result<string, AgentBrowserError>, AgentBrowserError>(
     new Promise((resolve) => {
-      const proc = spawn('npx', ['agent-browser', '--help'], {
+      const proc = spawn(process.execPath, [agentBrowserLauncher, '--help'], {
         stdio: ['ignore', 'pipe', 'pipe'],
-        shell: true, // Windows対応のため
       });
 
       proc.on('error', (error) => {

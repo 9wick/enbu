@@ -15,22 +15,34 @@ import type {
   ResolvedSelectorSpec,
   SelectorSpec,
   ResolvedClickCommand,
+  ResolvedDblclickCommand,
   ResolvedTypeCommand,
   ResolvedFillCommand,
   ResolvedHoverCommand,
+  ResolvedFocusCommand,
   ResolvedSelectCommand,
   ResolvedAssertEnabledCommand,
   ResolvedAssertCheckedCommand,
+  ResolvedCheckCommand,
+  ResolvedUncheckCommand,
+  ResolvedDragCommand,
+  ResolvedUploadCommand,
   ResolvedAssertVisibleCommand,
   ResolvedAssertNotVisibleCommand,
   ResolvedScrollIntoViewCommand,
   ClickCommand,
+  DblclickCommand,
   TypeCommand,
   FillCommand,
   HoverCommand,
+  FocusCommand,
   SelectCommand,
   AssertEnabledCommand,
   AssertCheckedCommand,
+  CheckCommand,
+  UncheckCommand,
+  DragCommand,
+  UploadCommand,
   AssertVisibleCommand,
   AssertNotVisibleCommand,
   ScrollIntoViewCommand,
@@ -275,13 +287,13 @@ const processWaitableSelector = <T extends Command>(
   context: ExecutionContext,
   resolveFunc: (cmd: T, resolved: ResolvedSelectorSpec) => ResolvedCommand,
 ): ResultAsync<ResolvedCommand, SelectorWaitFailure> =>
-  waitForSelector(spec, context)
+  waitForSelector(spec, context, command.command === 'click')
     .map(waitResultToResolvedSelectorSpec)
     .map((resolved) => resolveFunc(command, resolved))
     .mapErr(
       (error): SelectorWaitFailure => ({
         _tag: 'SelectorWaitFailure',
-        message: `Selector wait timeout: ${getErrorMessage(error)}`,
+        message: getErrorMessage(error),
         errorType: error.type,
       }),
     );
@@ -358,6 +370,17 @@ const resolveClick = (
 });
 
 /**
+ * DblclickCommandのResolvedCommand変換関数
+ */
+const resolveDblclick = (
+  _cmd: DblclickCommand,
+  resolved: ResolvedSelectorSpec,
+): ResolvedDblclickCommand => ({
+  command: 'dblclick',
+  ...resolved,
+});
+
+/**
  * TypeCommandのResolvedCommand変換関数
  */
 const resolveType = (cmd: TypeCommand, resolved: ResolvedSelectorSpec): ResolvedTypeCommand => ({
@@ -383,6 +406,17 @@ const resolveHover = (
   resolved: ResolvedSelectorSpec,
 ): ResolvedHoverCommand => ({
   command: 'hover',
+  ...resolved,
+});
+
+/**
+ * FocusCommandのResolvedCommand変換関数
+ */
+const resolveFocus = (
+  _cmd: FocusCommand,
+  resolved: ResolvedSelectorSpec,
+): ResolvedFocusCommand => ({
+  command: 'focus',
   ...resolved,
 });
 
@@ -422,6 +456,28 @@ const resolveAssertChecked = (
 });
 
 /**
+ * CheckCommandのResolvedCommand変換関数
+ */
+const resolveCheck = (
+  _cmd: CheckCommand,
+  resolved: ResolvedSelectorSpec,
+): ResolvedCheckCommand => ({
+  command: 'check',
+  ...resolved,
+});
+
+/**
+ * UncheckCommandのResolvedCommand変換関数
+ */
+const resolveUncheck = (
+  _cmd: UncheckCommand,
+  resolved: ResolvedSelectorSpec,
+): ResolvedUncheckCommand => ({
+  command: 'uncheck',
+  ...resolved,
+});
+
+/**
  * AssertVisibleCommandのResolvedCommand変換関数
  */
 const resolveAssertVisible = (
@@ -453,6 +509,62 @@ const resolveScrollIntoView = (
   command: 'scrollIntoView',
   ...resolved,
 });
+
+/**
+ * UploadCommandのResolvedCommand変換関数
+ */
+const resolveUpload = (
+  cmd: UploadCommand,
+  resolved: ResolvedSelectorSpec,
+): ResolvedUploadCommand => ({
+  command: 'upload',
+  files: cmd.files,
+  ...resolved,
+});
+
+/**
+ * DragCommandのResolvedCommand変換関数（sourceとtargetの両方を解決）
+ */
+const resolveDrag = (
+  _cmd: DragCommand,
+  resolvedSource: ResolvedSelectorSpec,
+  resolvedTarget: ResolvedSelectorSpec,
+): ResolvedDragCommand => ({
+  command: 'drag',
+  source: resolvedSource,
+  target: resolvedTarget,
+});
+
+/**
+ * DragCommandのtargetセレクタを解決する
+ *
+ * sourceセレクタが解決された後に呼び出される。
+ * targetセレクタを待機し、解決済みのsourceとtargetから
+ * ResolvedDragCommandを生成する。
+ *
+ * @param cmd - DragCommand
+ * @param resolvedSource - 解決済みsourceセレクタ
+ * @param context - 実行コンテキスト
+ * @returns ResolvedDragCommand
+ */
+const resolveDragTarget = (
+  cmd: DragCommand,
+  resolvedSource: ResolvedSelectorSpec,
+  context: ExecutionContext,
+): ResultAsync<ResolvedDragCommand, SelectorWaitFailure> =>
+  toWaitableSelectorSpec(cmd.target)
+    .andThen((targetSpec) =>
+      waitForSelector(targetSpec, context)
+        .map(waitResultToResolvedSelectorSpec)
+        .mapErr(
+          (error): SelectorWaitFailure => ({
+            _tag: 'SelectorWaitFailure',
+            message: `Target selector wait timeout: ${getErrorMessage(error)}`,
+            errorType: error.type,
+          }),
+        ),
+    )
+    .map((resolvedTarget) => resolveDrag(cmd, resolvedSource, resolvedTarget));
 
 /**
  * SelectorSpecを抽出し、存在しない場合はエラーを返す
@@ -528,9 +640,12 @@ const processSelectorWait = (
     // ========================================
     .with({ command: 'open' }, (cmd) => okAsync<ResolvedCommand, SelectorWaitFailure>(cmd))
     .with({ command: 'press' }, (cmd) => okAsync<ResolvedCommand, SelectorWaitFailure>(cmd))
+    .with({ command: 'keydown' }, (cmd) => okAsync<ResolvedCommand, SelectorWaitFailure>(cmd))
+    .with({ command: 'keyup' }, (cmd) => okAsync<ResolvedCommand, SelectorWaitFailure>(cmd))
     .with({ command: 'scroll' }, (cmd) => okAsync<ResolvedCommand, SelectorWaitFailure>(cmd))
     .with({ command: 'wait' }, (cmd) => okAsync<ResolvedCommand, SelectorWaitFailure>(cmd))
     .with({ command: 'screenshot' }, (cmd) => okAsync<ResolvedCommand, SelectorWaitFailure>(cmd))
+    .with({ command: 'pdf' }, (cmd) => okAsync<ResolvedCommand, SelectorWaitFailure>(cmd))
     .with({ command: 'eval' }, (cmd) => okAsync<ResolvedCommand, SelectorWaitFailure>(cmd))
 
     // ========================================
@@ -541,10 +656,19 @@ const processSelectorWait = (
         processWaitableSelector(cmd, spec, context, resolveClick),
       ),
     )
+    .with({ command: 'dblclick' }, (cmd) =>
+      extractWaitableSelectorSpecOrFail(cmd).andThen((spec) =>
+        processWaitableSelector(cmd, spec, context, resolveDblclick),
+      ),
+    )
     .with({ command: 'type' }, (cmd) =>
       extractWaitableSelectorSpecOrFail(cmd).andThen((spec) =>
         processWaitableSelector(cmd, spec, context, resolveType),
       ),
+    )
+    // ラベル検索は agent-browser が待機と入力をまとめて行うため ref に変換しない。
+    .with({ command: 'fill', interactableText: P.string }, (cmd) =>
+      okAsync<ResolvedCommand, SelectorWaitFailure>(cmd),
     )
     .with({ command: 'fill' }, (cmd) =>
       extractWaitableSelectorSpecOrFail(cmd).andThen((spec) =>
@@ -554,6 +678,11 @@ const processSelectorWait = (
     .with({ command: 'hover' }, (cmd) =>
       extractWaitableSelectorSpecOrFail(cmd).andThen((spec) =>
         processWaitableSelector(cmd, spec, context, resolveHover),
+      ),
+    )
+    .with({ command: 'focus' }, (cmd) =>
+      extractWaitableSelectorSpecOrFail(cmd).andThen((spec) =>
+        processWaitableSelector(cmd, spec, context, resolveFocus),
       ),
     )
     .with({ command: 'select' }, (cmd) =>
@@ -569,6 +698,21 @@ const processSelectorWait = (
     .with({ command: 'assertChecked' }, (cmd) =>
       extractWaitableSelectorSpecOrFail(cmd).andThen((spec) =>
         processWaitableSelector(cmd, spec, context, resolveAssertChecked),
+      ),
+    )
+    .with({ command: 'check' }, (cmd) =>
+      extractWaitableSelectorSpecOrFail(cmd).andThen((spec) =>
+        processWaitableSelector(cmd, spec, context, resolveCheck),
+      ),
+    )
+    .with({ command: 'uncheck' }, (cmd) =>
+      extractWaitableSelectorSpecOrFail(cmd).andThen((spec) =>
+        processWaitableSelector(cmd, spec, context, resolveUncheck),
+      ),
+    )
+    .with({ command: 'upload' }, (cmd) =>
+      extractWaitableSelectorSpecOrFail(cmd).andThen((spec) =>
+        processWaitableSelector(cmd, spec, context, resolveUpload),
       ),
     )
 
@@ -594,6 +738,25 @@ const processSelectorWait = (
       extractSelectorSpecOrFail(cmd).andThen((spec) =>
         processDirectOrWaitSelector(cmd, spec, true, context, resolveScrollIntoView),
       ),
+    )
+
+    // ========================================
+    // drag: sourceとtargetの両方のセレクタを待機する特殊なコマンド
+    // ========================================
+    .with({ command: 'drag' }, (cmd) =>
+      toWaitableSelectorSpec(cmd.source)
+        .andThen((sourceSpec) =>
+          waitForSelector(sourceSpec, context)
+            .map(waitResultToResolvedSelectorSpec)
+            .mapErr(
+              (error): SelectorWaitFailure => ({
+                _tag: 'SelectorWaitFailure',
+                message: `Source selector wait timeout: ${getErrorMessage(error)}`,
+                errorType: error.type,
+              }),
+            ),
+        )
+        .andThen((resolvedSource) => resolveDragTarget(cmd, resolvedSource, context)),
     )
     .exhaustive();
 
@@ -668,8 +831,7 @@ export const executeStep = async (
  * - not_found: セレクタがない
  */
 type ExtractSelectorResult =
-  | { readonly type: 'found'; readonly spec: SelectorSpec }
-  | { readonly type: 'not_found' };
+  { readonly type: 'found'; readonly spec: SelectorSpec } | { readonly type: 'not_found' };
 
 /**
  * コマンドからSelectorSpecを抽出する
