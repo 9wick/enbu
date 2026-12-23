@@ -23,12 +23,12 @@
     "test": "nx run agent-browser-adapter:test"
   },
   "dependencies": {
-    "neverthrow": "^8.2.0",
-    "ts-pattern": "^5.9.0",
-    "valibot": "^1.2.0"
+    "neverthrow": "8.2.0",
+    "ts-pattern": "5.9.2",
+    "valibot": "1.6.0"
   },
   "devDependencies": {
     "@packages/config": "workspace:*",
-    "@types/node": "^22.14.1"
+    "@types/node": "22.20.8"
   }
 }

@@ -46,12 +46,12 @@
     "start": "node ./dist/main.mjs"
   },
   "dependencies": {
-    "ts-pattern": "^5.9.0"
+    "ts-pattern": "5.9.2"
   },
   "devDependencies": {
     "@packages/config": "workspace:*",
     "@packages/core": "workspace:*",
-    "@types/node": "^22.14.1",
-    "neverthrow": "^8.2.0"
+    "@types/node": "22.20.8",
+    "neverthrow": "8.2.0"
   }
 }

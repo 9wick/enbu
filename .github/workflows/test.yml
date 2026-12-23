@@ -12,7 +12,6 @@ on:
 
 jobs:
   test:
-    # Playwright 1.57.0 は Ubuntu 26.04 向けの Chromium を提供していません。
     runs-on: ubuntu-24.04
 
     strategy:

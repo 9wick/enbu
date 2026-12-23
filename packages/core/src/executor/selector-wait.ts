@@ -50,9 +50,7 @@ const createVisibilityCheckFunc =
  * セレクタマッチングの結果型
  */
 type MatchResult =
-  | { type: 'found'; refId: string }
-  | { type: 'not_found' }
-  | { type: 'multiple'; refIds: string[] };
+  { type: 'found'; refId: string } | { type: 'not_found' } | { type: 'multiple'; refIds: string[] };
 
 /**
  * 要素がテキストセレクタにマッチするかどうかを判定する
