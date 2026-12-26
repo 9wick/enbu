@@ -38,6 +38,7 @@ export {
   browserWaitForMs,
   browserWaitForSelector,
   browserWaitForText,
+  browserTextAppearsWithin,
   browserWaitForLoad,
   browserWaitForNetworkIdle,
   browserWaitForUrl,
