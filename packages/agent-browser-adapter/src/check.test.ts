@@ -9,6 +9,10 @@ vi.mock('node:child_process', () => ({
 
 import { spawn } from 'node:child_process';
 import { checkAgentBrowser } from './check';
+import { agentBrowserBinary } from './launcher';
+
+// 初回の実行ファイル解決中に擬似プロセスの終了タイマーが先に発火しないようにする。
+const binary = (await agentBrowserBinary)._unsafeUnwrap();
 
 /**
  * モックプロセスを作成するヘルパー
@@ -64,6 +68,7 @@ describe('checkAgentBrowser', () => {
     const result = await checkAgentBrowser();
 
     // Assert
+    expect(spawn).toHaveBeenCalledWith(binary, ['--help'], expect.any(Object));
     expect(result.isOk()).toBe(true);
     result.match(
       (message) => expect(message).toBe('agent-browser is installed'),

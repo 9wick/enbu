@@ -1,4 +1,4 @@
-import { agentBrowserLauncher } from './launcher';
+import { agentBrowserBinary } from './launcher';
 import { spawn } from 'node:child_process';
 import { type Result, ResultAsync, err, ok } from 'neverthrow';
 import type { AgentBrowserError, ExecuteOptions } from './types';
@@ -30,107 +30,111 @@ export const executeCommand = (
   const { sessionName, headed = false, timeoutMs = DEFAULT_TIMEOUT_MS, cwd } = options;
   debugLog(`executeCommand: ${command} ${args.join(' ')}`);
 
-  return ResultAsync.fromPromise<Result<string, AgentBrowserError>, AgentBrowserError>(
-    new Promise((resolve) => {
-      // コマンドライン引数を構築
-      const fullArgs = buildArgs(command, args, sessionName, headed);
-      debugLog(`fullArgs: agent-browser ${fullArgs.join(' ')}`);
+  return agentBrowserBinary
+    .andThen((binary) =>
+      ResultAsync.fromPromise<Result<string, AgentBrowserError>, AgentBrowserError>(
+        new Promise((resolve) => {
+          // コマンドライン引数を構築
+          const fullArgs = buildArgs(command, args, sessionName, headed);
+          debugLog(`fullArgs: agent-browser ${fullArgs.join(' ')}`);
 
-      // プロセス起動
-      debugLog('spawning process...');
-      const proc = spawn(process.execPath, [agentBrowserLauncher, ...fullArgs], {
-        stdio: ['ignore', 'pipe', 'pipe'],
-        cwd,
-      });
-      debugLog(`process spawned, pid=${proc.pid}`);
+          // プロセス起動
+          debugLog('spawning process...');
+          const proc = spawn(binary, fullArgs, {
+            stdio: ['ignore', 'pipe', 'pipe'],
+            cwd,
+          });
+          debugLog(`process spawned, pid=${proc.pid}`);
 
-      // 出力収集
-      let stdout = '';
-      let stderr = '';
+          // 出力収集
+          let stdout = '';
+          let stderr = '';
 
-      // 二重resolve防止フラグ
-      let resolved = false;
+          // 二重resolve防止フラグ
+          let resolved = false;
 
-      /**
-       * 一度だけresolveを呼び出すラッパー
-       * タイムアウト後のcloseイベントやerror後のcloseイベントで
-       * 二重にresolveが呼ばれることを防ぐ
-       */
-      const resolveOnce = (result: Result<string, AgentBrowserError>): void => {
-        if (resolved) {
-          return;
-        }
-        resolved = true;
-        clearTimeout(timeoutId);
-        resolve(result);
-      };
+          /**
+           * 一度だけresolveを呼び出すラッパー
+           * タイムアウト後のcloseイベントやerror後のcloseイベントで
+           * 二重にresolveが呼ばれることを防ぐ
+           */
+          const resolveOnce = (result: Result<string, AgentBrowserError>): void => {
+            if (resolved) {
+              return;
+            }
+            resolved = true;
+            clearTimeout(timeoutId);
+            resolve(result);
+          };
 
-      proc.stdout?.on('data', (data: Buffer) => {
-        stdout += data.toString();
-      });
+          proc.stdout?.on('data', (data: Buffer) => {
+            stdout += data.toString();
+          });
 
-      proc.stderr?.on('data', (data: Buffer) => {
-        stderr += data.toString();
-      });
+          proc.stderr?.on('data', (data: Buffer) => {
+            stderr += data.toString();
+          });
 
-      // タイムアウト設定
-      const timeoutId = setTimeout(() => {
-        proc.kill('SIGTERM');
-        resolveOnce(
-          err({
-            type: 'timeout',
-            command,
-            args,
-            timeoutMs,
-          }),
-        );
-      }, timeoutMs);
+          // タイムアウト設定
+          const timeoutId = setTimeout(() => {
+            proc.kill('SIGTERM');
+            resolveOnce(
+              err({
+                type: 'timeout',
+                command,
+                args,
+                timeoutMs,
+              }),
+            );
+          }, timeoutMs);
 
-      // 完了処理
-      proc.on('close', (exitCode) => {
-        debugLog(`process closed, exitCode=${exitCode}, stdout.length=${stdout.length}`);
-        if (exitCode === 0) {
-          resolveOnce(ok(stdout));
-        } else {
-          // JSON出力からエラーメッセージを抽出試行
-          const rawError = extractErrorMessage(stdout);
-          debugLog(`command failed, rawError=${rawError}, stderr=${stderr}`);
+          // 完了処理
+          proc.on('close', (exitCode) => {
+            debugLog(`process closed, exitCode=${exitCode}, stdout.length=${stdout.length}`);
+            if (exitCode === 0) {
+              resolveOnce(ok(stdout));
+            } else {
+              // JSON出力からエラーメッセージを抽出試行
+              const rawError = extractErrorMessage(stdout);
+              debugLog(`command failed, rawError=${rawError}, stderr=${stderr}`);
 
-          resolveOnce(
-            err({
-              type: 'command_failed',
-              message: rawError || `Command failed: ${command} ${args.join(' ')}`,
-              command,
-              args,
-              exitCode: exitCode ?? 1,
-              stderr,
-              rawError,
-            }),
-          );
-        }
-      });
+              resolveOnce(
+                err({
+                  type: 'command_failed',
+                  message: rawError || `Command failed: ${command} ${args.join(' ')}`,
+                  command,
+                  args,
+                  exitCode: exitCode ?? 1,
+                  stderr,
+                  rawError,
+                }),
+              );
+            }
+          });
 
-      // プロセス起動エラー
-      proc.on('error', (error) => {
-        debugLog(`process error: ${error.message}`);
-        resolveOnce(
-          err({
-            type: 'not_installed',
-            message: `Failed to spawn agent-browser: ${error.message}`,
-          }),
-        );
-      });
-    }),
-    (): AgentBrowserError => ({
-      type: 'command_failed',
-      message: 'Unexpected error during command execution',
-      command,
-      args,
-      exitCode: 1,
-      stderr: '',
-      rawError: null,
-    }),
-  ).andThen((result) => result);
+          // プロセス起動エラー
+          proc.on('error', (error) => {
+            debugLog(`process error: ${error.message}`);
+            resolveOnce(
+              err({
+                type: 'not_installed',
+                message: `Failed to spawn agent-browser: ${error.message}`,
+              }),
+            );
+          });
+        }),
+        (): AgentBrowserError => ({
+          type: 'command_failed',
+          message: 'Unexpected error during command execution',
+          command,
+          args,
+          exitCode: 1,
+          stderr: '',
+          rawError: null,
+        }),
+      ),
+    )
+    .andThen((result) => result);
 };
 
 /**
