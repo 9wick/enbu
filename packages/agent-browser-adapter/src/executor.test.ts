@@ -9,6 +9,10 @@ vi.mock('node:child_process', () => ({
 
 import { spawn } from 'node:child_process';
 import { executeCommand } from './executor';
+import { agentBrowserBinary } from './launcher';
+
+// 初回の実行ファイル解決中に擬似プロセスの終了タイマーが先に発火しないようにする。
+const binary = (await agentBrowserBinary)._unsafeUnwrap();
 
 /**
  * モックプロセスを作成するヘルパー
@@ -180,7 +184,7 @@ describe('executeCommand', () => {
 
     // Assert
     expect(spawn).toHaveBeenCalledWith(
-      process.execPath,
+      binary,
       expect.arrayContaining(['--session', 'my-session']),
       expect.any(Object),
     );
@@ -206,7 +210,7 @@ describe('executeCommand', () => {
 
     // Assert
     expect(spawn).toHaveBeenCalledWith(
-      process.execPath,
+      binary,
       expect.arrayContaining(['--headed']),
       expect.any(Object),
     );
@@ -228,14 +232,8 @@ describe('executeCommand', () => {
     await result;
 
     const [executable, args, options] = vi.mocked(spawn).mock.calls[0];
-    expect(executable).toBe(process.execPath);
-    expect(args).toEqual([
-      expect.stringMatching(/agent-browser[\\/]bin[\\/]agent-browser\.js$/),
-      'fill',
-      '#title',
-      value,
-      '--json',
-    ]);
+    expect(executable).toMatch(/[\\/]bin[\\/]agent-browser(?:-[a-z0-9-]+)?(?:\.exe)?$/);
+    expect(args).toEqual(['fill', '#title', value, '--json']);
     expect(options).not.toHaveProperty('shell', true);
   });
 });

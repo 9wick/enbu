@@ -6,7 +6,7 @@
  */
 
 import { type Result, ResultAsync, ok, err, okAsync, fromThrowable } from 'neverthrow';
-import { agentBrowserLauncher } from '@packages/agent-browser-adapter';
+import { agentBrowserBinary } from '@packages/agent-browser-adapter';
 import { spawn } from 'node:child_process';
 import type { CliError } from '../types';
 import { OutputFormatter } from '../output/formatter';
@@ -44,51 +44,55 @@ type SessionListResponse = {
 /**
  * コマンドを実行して標準出力を取得する
  *
- * @param command - 実行するコマンド
  * @param args - コマンドの引数
  * @returns 標準出力の文字列
  */
-const execCommand = (command: string, args: string[]): ResultAsync<string, CliError> => {
-  return ResultAsync.fromSafePromise(
-    new Promise<Result<string, CliError>>((resolve) => {
-      const proc = spawn(command, args, {
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
+const execCommand = (args: string[]): ResultAsync<string, CliError> => {
+  return agentBrowserBinary
+    .mapErr((error): CliError => ({ type: 'execution_error', message: error.message }))
+    .andThen((command) =>
+      ResultAsync.fromSafePromise(
+        new Promise<Result<string, CliError>>((resolve) => {
+          const proc = spawn(command, args, {
+            stdio: ['ignore', 'pipe', 'pipe'],
+          });
 
-      let stdout = '';
-      let stderr = '';
+          let stdout = '';
+          let stderr = '';
 
-      proc.stdout.on('data', (data: Buffer) => {
-        stdout += data.toString();
-      });
+          proc.stdout.on('data', (data: Buffer) => {
+            stdout += data.toString();
+          });
 
-      proc.stderr.on('data', (data: Buffer) => {
-        stderr += data.toString();
-      });
+          proc.stderr.on('data', (data: Buffer) => {
+            stderr += data.toString();
+          });
 
-      proc.on('close', (code) => {
-        if (code === 0) {
-          resolve(ok(stdout));
-        } else {
-          resolve(
-            err({
-              type: 'execution_error' as const,
-              message: `Command failed with code ${code}: ${stderr}`,
-            }),
-          );
-        }
-      });
+          proc.on('close', (code) => {
+            if (code === 0) {
+              resolve(ok(stdout));
+            } else {
+              resolve(
+                err({
+                  type: 'execution_error' as const,
+                  message: `Command failed with code ${code}: ${stderr}`,
+                }),
+              );
+            }
+          });
 
-      proc.on('error', (error) => {
-        resolve(
-          err({
-            type: 'execution_error' as const,
-            message: `Failed to spawn command: ${error.message}`,
-          }),
-        );
-      });
-    }),
-  ).andThen((result) => result);
+          proc.on('error', (error) => {
+            resolve(
+              err({
+                type: 'execution_error' as const,
+                message: `Failed to spawn command: ${error.message}`,
+              }),
+            );
+          });
+        }),
+      ),
+    )
+    .andThen((result) => result);
 };
 
 /**
@@ -127,7 +131,7 @@ const extractSessions = (response: SessionListResponse): Result<string[], CliErr
  * @returns 成功時: 全セッション名の配列、失敗時: CliError
  */
 const listAllSessions = (): ResultAsync<string[], CliError> => {
-  return execCommand(process.execPath, [agentBrowserLauncher, 'session', 'list', '--json'])
+  return execCommand(['session', 'list', '--json'])
     .andThen((json) => parseSessionListJson(json))
     .andThen(extractSessions);
 };
@@ -155,12 +159,7 @@ const cleanupSession = async (
   sessionName: string,
   formatter: OutputFormatter,
 ): Promise<boolean> => {
-  const result = await execCommand(process.execPath, [
-    agentBrowserLauncher,
-    '--session',
-    sessionName,
-    'close',
-  ]);
+  const result = await execCommand(['--session', sessionName, 'close']);
 
   return result.match(
     () => {

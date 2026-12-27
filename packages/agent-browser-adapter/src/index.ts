@@ -146,4 +146,4 @@ export type {
   IsEnabledData,
   IsCheckedData,
 } from './schemas';
-export { agentBrowserLauncher } from './launcher';
+export { agentBrowserBinary } from './launcher';
