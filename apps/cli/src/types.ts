@@ -31,6 +31,8 @@ export type ParsedArgs = {
       files: string[];
       /** ブラウザをヘッドレスモードで実行しない（画面表示する）かどうか */
       headed: boolean;
+      /** 自動テストでは失敗したセッションも終了する。 */
+      closeOnFailure?: boolean;
       /** フロー実行時に利用する環境変数 */
       env: Record<string, string>;
       /** タイムアウト時間（ミリ秒） */

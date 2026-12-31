@@ -279,6 +279,7 @@ npx enbu [options] [flow-files...]
   --timeout <ms>    デフォルトタイムアウト（デフォルト: 30000）
   --screenshot      失敗時にスクリーンショットを保存
   --bail            最初の失敗時にテストを停止
+  --close-on-failure  失敗時にもブラウザを閉じる（セッション名の省略時は実行ごとに分離）
   --session <name>  agent-browserのセッション名を指定
   --parallel <N>    N個のフローを並列実行
   -v, --verbose     詳細なログを出力

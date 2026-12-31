@@ -141,6 +141,20 @@ const parseInitArgs = (argv: string[], verbose: boolean): Result<ParsedArgs, Cli
   });
 };
 
+/** 値付きオプションとフラグで共有する、解析途中の実行設定。 */
+type RunArgState = {
+  files: string[];
+  env: Record<string, string>;
+  headed: boolean;
+  /** 自動テストでは失敗したセッションも終了する。 */
+  closeOnFailure?: boolean;
+  timeout: number;
+  screenshot: boolean;
+  session: string | undefined;
+  progressJson: boolean;
+  parallel: number | undefined;
+};
+
 /**
  * runコマンドの引数をパースする
  *
@@ -156,16 +170,7 @@ const parseInitArgs = (argv: string[], verbose: boolean): Result<ParsedArgs, Cli
 const parseRunArgs = (argv: string[], verbose: boolean): Result<ParsedArgs, CliError> => {
   const files: string[] = [];
   const env: Record<string, string> = {};
-  const state: {
-    files: string[];
-    env: Record<string, string>;
-    headed: boolean;
-    timeout: number;
-    screenshot: boolean;
-    session: string | undefined;
-    progressJson: boolean;
-    parallel: number | undefined;
-  } = {
+  const state: RunArgState = {
     files,
     env,
     headed: false,
@@ -201,6 +206,7 @@ const parseRunArgs = (argv: string[], verbose: boolean): Result<ParsedArgs, CliE
     verbose,
     files: state.files,
     headed: state.headed,
+    closeOnFailure: state.closeOnFailure,
     env: state.env,
     timeout: state.timeout,
     screenshot: state.screenshot,
@@ -226,16 +232,7 @@ const processRunArg = (
   arg: string,
   argv: string[],
   currentIndex: number,
-  state: {
-    files: string[];
-    env: Record<string, string>;
-    headed: boolean;
-    timeout: number;
-    screenshot: boolean;
-    session: string | undefined;
-    progressJson: boolean;
-    parallel: number | undefined;
-  },
+  state: RunArgState,
 ): Result<number, CliError> => {
   // 値を取るオプション
   switch (arg) {
@@ -264,12 +261,7 @@ const processRunArg = (
 const processFlagArg = (
   arg: string,
   currentIndex: number,
-  state: {
-    files: string[];
-    headed: boolean;
-    screenshot: boolean;
-    progressJson: boolean;
-  },
+  state: RunArgState,
 ): Result<number, CliError> => {
   // 既知のフラグオプションの処理を試行
   const flagResult = tryProcessKnownFlag(arg, currentIndex, state);
@@ -292,14 +284,15 @@ const processFlagArg = (
 const tryProcessKnownFlag = (
   arg: string,
   currentIndex: number,
-  state: {
-    headed: boolean;
-    screenshot: boolean;
-    progressJson: boolean;
-  },
+  state: RunArgState,
 ): Result<number, CliError> | null => {
   // verboseは既に処理済みなのでスキップ
   if (arg === '-v' || arg === '--verbose') {
+    return ok(currentIndex);
+  }
+
+  if (arg === '--close-on-failure') {
+    state.closeOnFailure = true;
     return ok(currentIndex);
   }
 

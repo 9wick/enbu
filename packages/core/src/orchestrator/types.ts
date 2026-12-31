@@ -61,9 +61,11 @@ export type RunFlowsInput = {
    * セッション名（完全なセッション名をそのまま使用、CLIの--sessionオプションで渡される）
    *
    * 指定しない場合はデフォルトプレフィックス 'enbu' で自動生成される。
-   * テスト時は 'e2e-xxx' 形式、本番時は 'enbu-xxx' 形式となる。
+   * closeOnFailure が有効な場合、未指定のセッションはフロー実行ごとに分離する。
    */
   sessionName?: string;
+  /** 自動テスト用。省略時は失敗したセッションをデバッグ用に残す。 */
+  closeOnFailure?: boolean;
   /** ヘッドモードで実行するか（デフォルト: false） */
   headed?: boolean;
   /** 渡す環境変数（デフォルト: {}） */

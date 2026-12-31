@@ -29,6 +29,8 @@ type RunCommandArgs = {
   files: string[];
   /** ヘッドモードで実行するか */
   headed: boolean;
+  /** 自動テストでは失敗したセッションも終了する。 */
+  closeOnFailure?: boolean;
   /** 環境変数のマップ */
   env: Record<string, string>;
   /** タイムアウト時間（ミリ秒） */
@@ -433,6 +435,7 @@ export const runFlowCommand = (
     sessionName: args.session,
     // CLI からは sessionPrefix を指定しない（デフォルトの 'enbu' を使用）
     headed: args.headed,
+    closeOnFailure: args.closeOnFailure,
     env: args.env,
     commandTimeoutMs: args.timeout,
     screenshot: args.screenshot,
