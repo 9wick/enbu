@@ -178,3 +178,43 @@ describe('E2E: Interaction Tests', () => {
     }
   }, 90000);
 });
+
+describe('テキスト指定での予約操作', () => {
+  // 同じ名前の見出しとボタンがあり、開始と終了は異なる方式でラベルを関連付けている。
+  // 送信結果を確認し、日時がそれぞれ正しい欄に入力されたことを保証する。
+  it('入力した用件と開始・終了日時を予約ボタンで送信できる', async () => {
+    const { tempPath, cleanup } = await createTempFlowWithPort(
+      'tests/fixtures/flows/reservation.enbu.yaml',
+      getE2EServerPort(),
+    );
+    try {
+      const result = await runCli([tempPath]);
+      result.match(
+        (cli) => expect(cli).toBeCliSuccess(),
+        (error) => expect.fail(error),
+      );
+    } finally {
+      await cleanup();
+    }
+  });
+
+  // 同じ名前で操作できる要素が二つある場合、どちらかを勝手に選択しない。
+  it.each(['click', 'fill'])('%s は複数の候補があれば件数を示して失敗する', async (command) => {
+    const { tempPath, cleanup } = await createTempFlowWithPort(
+      `tests/fixtures/flows/ambiguous-${command}.enbu.yaml`,
+      getE2EServerPort(),
+    );
+    try {
+      const result = await runCli([tempPath]);
+      result.match(
+        (cli) => {
+          expect(cli.exitCode).not.toBe(0);
+          expect(cli.stdout + cli.stderr).toContain('2 elements');
+        },
+        (error) => expect.fail(error),
+      );
+    } finally {
+      await cleanup();
+    }
+  });
+});

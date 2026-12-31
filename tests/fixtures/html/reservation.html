@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8">
+  <title>会議室予約</title>
+  <h2>予約する</h2>
+  <form>
+    <label>用件<input name="title" required></label>
+    <label>開始<input name="startAt" type="datetime-local" required></label>
+    <label for="endAt">終了</label>
+    <input id="endAt" name="endAt" type="datetime-local" required>
+    <button type="submit">予約する</button>
+  </form>
+  <label>担当者<input></label>
+  <label>担当者<input></label>
+  <output></output>
+  <button>変更する</button>
+  <button>変更する</button>
+  <script>
+    document.querySelector('form').onsubmit = (event) => {
+      event.preventDefault();
+      const data = new FormData(event.target);
+      document.querySelector('output').textContent =
+        [data.get('title'), data.get('startAt'), data.get('endAt')].join(' / ');
+    };
+  </script>
+</html>

@@ -14,12 +14,20 @@ export { browserOpen } from './commands/navigation';
 // インタラクション
 export {
   browserClick,
+  browserDblclick,
   browserType,
   browserFill,
+  browserFillByLabel,
   browserPress,
+  browserKeydown,
+  browserKeyup,
   browserHover,
   browserSelect,
   browserFocus,
+  browserCheck,
+  browserUncheck,
+  browserDrag,
+  browserUpload,
 } from './commands/interaction';
 
 // スクロール
@@ -30,6 +38,7 @@ export {
   browserWaitForMs,
   browserWaitForSelector,
   browserWaitForText,
+  browserTextAppearsWithin,
   browserWaitForLoad,
   browserWaitForNetworkIdle,
   browserWaitForUrl,
@@ -37,7 +46,7 @@ export {
 } from './commands/wait';
 
 // キャプチャ
-export { browserScreenshot, browserSnapshot } from './commands/capture';
+export { browserScreenshot, browserSnapshot, browserPdf } from './commands/capture';
 
 // JavaScript実行
 export { browserEval } from './commands/eval';
@@ -130,9 +139,11 @@ export type {
   OpenData,
   EmptyData,
   ScreenshotData,
+  PdfData,
   SnapshotData,
   EvalData,
   IsVisibleData,
   IsEnabledData,
   IsCheckedData,
 } from './schemas';
+export { agentBrowserBinary } from './launcher';

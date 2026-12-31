@@ -10,11 +10,12 @@ import {
   browserIsChecked,
   browserIsEnabled,
   browserIsVisible,
+  browserTextAppearsWithin,
   browserWaitForNetworkIdle,
   browserWaitForSelector,
   browserWaitForText,
 } from '@packages/agent-browser-adapter';
-import { errAsync, okAsync, ResultAsync } from 'neverthrow';
+import { errAsync, okAsync, type ResultAsync } from 'neverthrow';
 import type {
   ResolvedAssertCheckedCommand,
   ResolvedAssertEnabledCommand,
@@ -215,13 +216,14 @@ const checkNotVisible = (
   selectorStr: string,
   data: { visible: boolean },
   startTime: number,
+  subject: 'Element' | 'Text',
 ): ResultAsync<CommandResult, AssertionFailedError> => {
   const duration = Date.now() - startTime;
 
   if (data.visible) {
     const error: AssertionFailedError = {
       type: 'assertion_failed',
-      message: `Element "${selectorStr}" is visible`,
+      message: `${subject} "${selectorStr}" is visible`,
       command: 'assertNotVisible',
       selector: selectorStr,
       expected: false,
@@ -255,82 +257,7 @@ const getAndCheckNotVisible = (
     .andThen((ctx) =>
       browserIsVisible(ctx.selector, context.executeOptions).map((data) => ({ ctx, data })),
     )
-    .andThen(({ ctx, data }) => checkNotVisible(ctx.selectorStr, data, ctx.startTime));
-
-/**
- * 短いタイムアウトでテキストの非表示を確認する
- *
- * browserWaitForTextを短いタイムアウトで実行し、
- * タイムアウトすれば非表示（成功）、見つかれば表示（エラー）と判定する。
- *
- * @param selectorStr - セレクタ文字列
- * @param context - 実行コンテキスト
- * @param startTime - 開始時刻
- * @returns コマンド実行結果
- */
-const checkTextNotVisible = async (
-  selectorStr: string,
-  context: ExecutionContext,
-  startTime: number,
-): Promise<ResultAsync<CommandResult, ExecutorError>> => {
-  // 短いタイムアウトでテキストの存在を確認
-  const shortTimeoutOptions = {
-    ...context.executeOptions,
-    timeout: 1000, // 1秒でタイムアウト
-  };
-
-  const waitResult = await browserWaitForText(selectorStr, shortTimeoutOptions);
-
-  return waitResult.match(
-    // browserWaitForTextが成功 = テキストが表示されている = assertNotVisible失敗
-    () =>
-      errAsync<CommandResult, ExecutorError>({
-        type: 'assertion_failed',
-        message: `Text "${selectorStr}" is visible`,
-        command: 'assertNotVisible',
-        selector: selectorStr,
-        expected: false,
-        actual: true,
-      }),
-    // browserWaitForTextが失敗（タイムアウト）= テキストが非表示 = 成功
-    () =>
-      okAsync<CommandResult, ExecutorError>({
-        stdout: JSON.stringify({ visible: false }),
-        duration: Date.now() - startTime,
-      }),
-  );
-};
-
-/**
- * TextSelectorのassertNotVisible処理
- *
- * TextSelectorの場合、ページの安定状態を待機してから、
- * browserWaitForTextがタイムアウトすれば非表示と判断する。
- * 短いタイムアウト（1秒）で確認を行う。
- *
- * @param selectorStr - セレクタ文字列
- * @param context - 実行コンテキスト
- * @param startTime - 開始時刻
- * @returns コマンド実行結果
- */
-const handleTextSelectorNotVisible = (
-  selectorStr: string,
-  context: ExecutionContext,
-  startTime: number,
-): ResultAsync<CommandResult, ExecutorError> =>
-  waitForPageStable(context)
-    .mapErr(
-      (): ExecutorError => ({
-        type: 'timeout',
-        command: 'wait',
-        args: ['--load', 'networkidle'],
-        timeoutMs: context.autoWaitTimeoutMs,
-      }),
-    )
-    .andThen(() =>
-      ResultAsync.fromSafePromise(checkTextNotVisible(selectorStr, context, startTime)),
-    )
-    .andThen((result) => result);
+    .andThen(({ ctx, data }) => checkNotVisible(ctx.selectorStr, data, ctx.startTime, 'Element'));
 
 /**
  * assertNotVisible コマンドのハンドラ
@@ -338,8 +265,7 @@ const handleTextSelectorNotVisible = (
  * 指定されたセレクタの要素が表示されていないことを確認する。
  *
  * 処理の流れ:
- * - TextSelector: networkidleを待機後、browserWaitForTextがタイムアウトすれば成功
- *   （注: ResolvedSelectorSpecにはtextは含まれないが、後方互換のためチェック）
+ * - TextSelector: networkidleを待機後、1秒間テキストが出現しなければ成功
  * - CSSセレクタ/Ref/XPath:
  *   1. agent-browserのwaitコマンドでページの安定状態（networkidle）を待機
  *   2. agent-browserのis visibleコマンドで表示状態を確認
@@ -355,11 +281,11 @@ export const handleAssertNotVisible = (
   context: ExecutionContext,
 ): ResultAsync<CommandResult, ExecutorError> => {
   const startTime = Date.now();
-  const selectorStr = getSelectorString(command);
-
-  // TextSelectorの場合: 特別な処理
   if (isTextSelector(command)) {
-    return handleTextSelectorNotVisible(selectorStr, context, startTime);
+    const text = getSelectorString(command);
+    return waitForPageStable(context)
+      .andThen(() => browserTextAppearsWithin(text, 1000, context.executeOptions))
+      .andThen((visible) => checkNotVisible(text, { visible }, startTime, 'Text'));
   }
 
   // CSSセレクタまたはRefセレクタの場合

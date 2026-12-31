@@ -5,7 +5,7 @@
  * waitコマンドの複数のパターンを個別の関数に分割して型安全に提供する。
  */
 
-import { type ResultAsync } from 'neverthrow';
+import { errAsync, okAsync, type ResultAsync } from 'neverthrow';
 import type {
   AgentBrowserError,
   CliSelector,
@@ -62,6 +62,30 @@ export const browserWaitForText = (
   executeCommand('wait', ['--text', text, '--json'], options).andThen((stdout) =>
     validateAndExtractData(stdout, EmptyDataSchema, 'wait'),
   );
+
+/**
+ * 指定時間内にテキストが出現したかを調べる。
+ *
+ * agent-browser の待機終了だけを未検出とする。プロセス自体の時間切れでは
+ * ブラウザが確認を完了した保証がないため、実行エラーとして呼び出し元へ返す。
+ *
+ * @param text - 待機対象のテキスト
+ * @param waitMs - ブラウザ内での待機時間（ミリ秒）
+ * @param options - プロセスの実行上限を含む実行オプション
+ */
+export const browserTextAppearsWithin = (
+  text: string,
+  waitMs: number,
+  options: ExecuteOptions,
+): ResultAsync<boolean, AgentBrowserError> =>
+  executeCommand('wait', ['--text', text, '--timeout', String(waitMs), '--json'], options)
+    .andThen((stdout) => validateAndExtractData(stdout, EmptyDataSchema, 'wait'))
+    .map(() => true)
+    .orElse((error) =>
+      error.type === 'command_failed' && error.rawError === `Wait timed out after ${waitMs}ms`
+        ? okAsync(false)
+        : errAsync(error),
+    );
 
 /**
  * 指定したロード状態になるまで待機する

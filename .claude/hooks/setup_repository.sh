@@ -18,6 +18,4 @@ log "Remote session detected, setup repository..."
 pnpm install --frozen-lockfile
 
 
-# playwright (agent-browserと同じバージョン) をdevDependenciesに追加済みなので、
-# pnpm exec playwright でローカルのplaywrightが実行される
-pnpm exec playwright install --with-deps chromium
+pnpm exec agent-browser install --with-deps

@@ -12,7 +12,6 @@ import { createServer } from 'node:http';
 import type { Server, IncomingMessage, ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { execSync } from 'node:child_process';
 
 /** グローバルサーバーインスタンス */
 let server: Server | null = null;
@@ -103,7 +102,7 @@ export const setup = async (): Promise<void> => {
 /**
  * グローバルティアダウン
  *
- * HTTPサーバーを停止し、残存セッションをクリーンアップする。
+ * HTTPサーバーを停止する。ブラウザは各フローが個別に終了する。
  */
 export const teardown = async (): Promise<void> => {
   // サーバーを停止
@@ -124,16 +123,5 @@ export const teardown = async (): Promise<void> => {
     unlinkSync(portFilePath);
   } catch {
     // ファイルがない場合は無視
-  }
-
-  // enbu-* セッションをクリーンアップ
-  try {
-    execSync('npx enbu cleanup', {
-      encoding: 'utf-8',
-      timeout: 60000,
-      stdio: 'inherit',
-    });
-  } catch {
-    // クリーンアップ失敗は無視
   }
 };

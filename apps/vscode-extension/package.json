@@ -26,11 +26,11 @@
   "dependencies": {
     "@packages/agent-browser-adapter": "workspace:*",
     "@packages/core": "workspace:*",
-    "ts-pattern": "^5.9.0"
+    "ts-pattern": "5.9.2"
   },
   "devDependencies": {
     "@packages/config": "workspace:*",
-    "@types/node": "^22.14.1",
-    "@types/vscode": "^1.85.0"
+    "@types/node": "22.20.8",
+    "@types/vscode": "1.150.0"
   }
 }

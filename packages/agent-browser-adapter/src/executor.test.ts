@@ -9,6 +9,10 @@ vi.mock('node:child_process', () => ({
 
 import { spawn } from 'node:child_process';
 import { executeCommand } from './executor';
+import { agentBrowserBinary } from './launcher';
+
+// 初回の実行ファイル解決中に擬似プロセスの終了タイマーが先に発火しないようにする。
+const binary = (await agentBrowserBinary)._unsafeUnwrap();
 
 /**
  * モックプロセスを作成するヘルパー
@@ -180,7 +184,7 @@ describe('executeCommand', () => {
 
     // Assert
     expect(spawn).toHaveBeenCalledWith(
-      'npx',
+      binary,
       expect.arrayContaining(['--session', 'my-session']),
       expect.any(Object),
     );
@@ -206,42 +210,30 @@ describe('executeCommand', () => {
 
     // Assert
     expect(spawn).toHaveBeenCalledWith(
-      'npx',
+      binary,
       expect.arrayContaining(['--headed']),
       expect.any(Object),
     );
   });
 
   /**
-   * E-6: 引数の順序
+   * E-6: 特殊文字を含む引数
    *
-   * 前提条件: command='open', args=['url', '--json'], sessionName='sess', headed=true
-   * 検証項目: 'agent-browser open url --json --session sess --headed' の順序
+   * 前提条件: 空白、引用符、シェルの特殊文字が入力値に含まれる。
+   * 検証項目: 入力値が分割・変換されず、依存パッケージの CLI に渡る。
    */
-  it('E-6: 引数が正しい順序で渡される', async () => {
-    // Arrange
+  it('E-6: 入力値をそのまま同梱の CLI に渡す', async () => {
     const mockProc = createMockProcess({ exitCode: 0 });
     vi.mocked(spawn).mockReturnValue(mockProc);
+    const value = "田中 太郎の '見積書' & $100";
 
-    // Act
-    const resultPromise = executeCommand('open', ['https://example.com', '--json'], {
-      sessionName: 'sess',
-      headed: true,
-    });
+    const result = executeCommand('fill', ['#title', value, '--json']);
     await vi.runAllTimersAsync();
-    await resultPromise;
+    await result;
 
-    // Assert
-    // escapeShellArg により、特殊文字（:）を含む引数はシングルクォートで囲まれる
-    const [, args] = vi.mocked(spawn).mock.calls[0];
-    expect(args).toEqual([
-      'agent-browser',
-      'open',
-      "'https://example.com'",
-      '--json',
-      '--session',
-      'sess',
-      '--headed',
-    ]);
+    const [executable, args, options] = vi.mocked(spawn).mock.calls[0];
+    expect(executable).toMatch(/[\\/]bin[\\/]agent-browser(?:-[a-z0-9-]+)?(?:\.exe)?$/);
+    expect(args).toEqual(['fill', '#title', value, '--json']);
+    expect(options).not.toHaveProperty('shell', true);
   });
 });

@@ -10,17 +10,46 @@
  * eslint.config.mjsで除外設定済み。
  */
 
+import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { glob } from 'glob';
 import pLimit from 'p-limit';
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';
-import { type AgentBrowserError } from '@packages/agent-browser-adapter';
+import { browserClose, type AgentBrowserError } from '@packages/agent-browser-adapter';
 import { parseFlowYaml } from '../parser/yaml-parser';
 import type { Flow, ParseError } from '../types';
 import { executeFlow, NO_CALLBACK, type ScreenshotResult } from '../executor';
 import type { FlowExecutionOptions } from '../executor';
 import type { FlowRunSummary, OrchestratorError, RunFlowsInput, RunFlowsOutput } from './types';
+
+/**
+ * ファイルパスからセッション名を生成する
+ *
+ * ファイルパスに基づいて一意のセッション名を生成する。
+ * SHA-256ハッシュの先頭6文字を使用し、衝突確率を低く抑えながら
+ * 識別しやすい長さのセッション名を生成する。
+ *
+ * @param filePath - フローファイルの絶対パス
+ * @returns `enbu-{flowName}-{hash}` 形式のセッション名
+ *
+ * @example
+ * ```typescript
+ * generateSessionNameFromPath('/path/to/login.enbu.yaml')
+ * // => 'enbu-login-a1b2c3'
+ * ```
+ */
+export const generateSessionNameFromPath = (filePath: string): string => {
+  const flowName = basename(filePath).replace(/\.enbu\.yaml$/, '');
+  const hash = createHash('sha256').update(filePath).digest('hex').slice(0, 6);
+  return `enbu-${flowName}-${hash}`;
+};
+
+/**
+ * 並列テストが同じフローを実行してもセッションを共有しないようにする。
+ * 名前空間を含む Unix ソケットのパス長制限に収めるため、乱数は16桁にする。
+ */
+export const generateE2ESessionName = (): string => `enbu-e2e-${randomBytes(8).toString('hex')}`;
 
 /**
  * ScreenshotResultからパスを取得する
@@ -89,8 +118,6 @@ const loadSingleFlow = (
   processEnv: Readonly<Record<string, string | undefined>>,
   inputEnv: Readonly<Record<string, string>>,
 ): ResultAsync<Flow, OrchestratorError> => {
-  const fileName = basename(filePath);
-
   return ResultAsync.fromPromise(
     readFile(filePath, 'utf-8'),
     (error): OrchestratorError => ({
@@ -99,7 +126,7 @@ const loadSingleFlow = (
       filePath,
     }),
   ).andThen((yamlContent) =>
-    parseFlowYaml(yamlContent, fileName, processEnv, inputEnv).mapErr(
+    parseFlowYaml(yamlContent, filePath, processEnv, inputEnv).mapErr(
       (error): OrchestratorError => ({
         type: 'load_error',
         message: formatParseErrorMessage(error),
@@ -147,27 +174,21 @@ const loadAllFlows = (
 /**
  * FlowExecutionOptionsを構築する
  *
+ * @param sessionName - このフローの終了処理にも使用するセッション名
  * @param input - 実行オプション
- * @param cwd - 作業ディレクトリ
- * @returns FlowExecutionOptions
  */
-const buildFlowExecutionOptions = (input: RunFlowsInput, cwd: string): FlowExecutionOptions => {
-  // セッション指定の決定:
-  // - sessionName が指定されていれば、そのまま使用（type: 'name'）
-  // - 指定されていなければ、デフォルトプレフィックス 'enbu' で生成（type: 'default'）
-  const session =
-    input.sessionName !== undefined
-      ? { type: 'name' as const, value: input.sessionName }
-      : { type: 'default' as const };
-
+const buildFlowExecutionOptions = (
+  sessionName: string,
+  input: RunFlowsInput,
+): FlowExecutionOptions => {
   return {
-    session,
+    session: { type: 'name', value: sessionName },
     headed: input.headed ?? DEFAULT_OPTIONS.headed,
     env: input.env ?? DEFAULT_OPTIONS.env,
     commandTimeoutMs: input.commandTimeoutMs ?? DEFAULT_OPTIONS.commandTimeoutMs,
     autoWaitTimeoutMs: input.autoWaitTimeoutMs ?? DEFAULT_OPTIONS.autoWaitTimeoutMs,
     autoWaitIntervalMs: input.autoWaitIntervalMs ?? DEFAULT_OPTIONS.autoWaitIntervalMs,
-    cwd,
+    cwd: input.cwd,
     screenshot: input.screenshot ?? DEFAULT_OPTIONS.screenshot,
     bail: input.bail ?? DEFAULT_OPTIONS.bail,
     onStepProgress: input.onStepProgress ?? NO_CALLBACK,
@@ -222,15 +243,17 @@ const executeSingleFlow = async (flow: Flow, input: RunFlowsInput): Promise<Flow
 
   await notifyFlowProgress(input, flow.name, 'start', 0, flow.steps.length);
 
-  const options = buildFlowExecutionOptions(input, input.cwd);
+  // 同じファイルを手動でデバッグ中でも、自動テストがそのブラウザを閉じないようにする。
+  const sessionName =
+    input.sessionName ??
+    (input.closeOnFailure ? generateE2ESessionName() : generateSessionNameFromPath(flow.filePath));
+  const options = buildFlowExecutionOptions(sessionName, input);
   const result = await executeFlow(flow, options);
 
-  return result.match(
-    async (flowResult): Promise<FlowRunSummary> => {
+  const execution = result.match(
+    (flowResult): FlowRunSummary => {
       const duration = Date.now() - startTime;
       const status = flowResult.status;
-
-      await notifyFlowProgress(input, flow.name, status, duration, undefined);
 
       const summary: FlowRunSummary = {
         flowName: flow.name,
@@ -249,10 +272,8 @@ const executeSingleFlow = async (flow: Flow, input: RunFlowsInput): Promise<Flow
 
       return summary;
     },
-    async (error: AgentBrowserError): Promise<FlowRunSummary> => {
+    (error: AgentBrowserError): FlowRunSummary => {
       const duration = Date.now() - startTime;
-
-      await notifyFlowProgress(input, flow.name, 'failed', duration, undefined);
 
       return {
         flowName: flow.name,
@@ -266,6 +287,24 @@ const executeSingleFlow = async (flow: Flow, input: RunFlowsInput): Promise<Flow
       };
     },
   );
+
+  // 元の失敗理由を残したまま、終了できなかったセッションを特定できるようにする。
+  const failure = execution.error;
+  const summary =
+    input.closeOnFailure && failure
+      ? await browserClose(sessionName).match(
+          () => execution,
+          (error) => ({
+            ...execution,
+            error: {
+              ...failure,
+              message: `${failure.message} (Failed to close session ${sessionName}: ${error.type})`,
+            },
+          }),
+        )
+      : execution;
+  await notifyFlowProgress(input, flow.name, summary.status, summary.duration, undefined);
+  return summary;
 };
 
 /**

@@ -281,8 +281,7 @@ export const handleCancellation = <T extends TestItemLike, M>(
  * フロー実行パラメータの検証結果型
  */
 type ValidateFlowTestParamsResult =
-  | { ok: true; filePath: string; workspaceRoot: string }
-  | { ok: false; error: string };
+  { ok: true; filePath: string; workspaceRoot: string } | { ok: false; error: string };
 
 /**
  * フロー実行に必要なパラメータを検証して取得する

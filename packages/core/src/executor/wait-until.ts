@@ -46,8 +46,7 @@ export type WaitUntilOptions = {
  * - continue: まだ見つからない（ポーリング継続）
  */
 type PollIterationResult<T> =
-  | { readonly type: 'found'; readonly value: T }
-  | { readonly type: 'continue' };
+  { readonly type: 'found'; readonly value: T } | { readonly type: 'continue' };
 
 /**
  * 指定ミリ秒待機

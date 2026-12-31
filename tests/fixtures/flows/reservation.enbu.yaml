@@ -1,0 +1,13 @@
+steps:
+  - open: http://localhost:8082/reservation.html
+  - fill:
+      text: 用件
+      value: 設計レビュー
+  - fill:
+      text: 開始
+      value: "2099-01-15T10:00"
+  - fill:
+      text: 終了
+      value: "2099-01-15T11:00"
+  - click: 予約する
+  - assertVisible: 設計レビュー / 2099-01-15T10:00 / 2099-01-15T11:00

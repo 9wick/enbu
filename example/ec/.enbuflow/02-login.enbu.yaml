@@ -10,7 +10,7 @@ steps:
 
   # Verify login form is displayed (test account info)
   - assertVisible: Test Account
-  - assertVisible: Email Address
+  - assertVisible: EMAIL ADDRESS
 
   # Enter email address
   - fill:
@@ -23,7 +23,7 @@ steps:
       value: password123
 
   # Click login button (type=submit button)
-  - click: Sign In
+  - click: SIGN IN
 
   # Wait for redirect to index page (login success)
   - wait:
