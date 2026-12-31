@@ -64,6 +64,7 @@ const main = async (): Promise<void> => {
           {
             files: args.files,
             headed: args.headed,
+            closeOnFailure: args.closeOnFailure,
             env: args.env,
             timeout: args.timeout,
             screenshot: args.screenshot,

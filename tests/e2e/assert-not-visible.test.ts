@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { generateE2ESessionName } from '../../packages/core/src/orchestrator/run-flows';
 import {
   asAnyTextSelector,
   asUrl,
@@ -14,7 +14,7 @@ import { getE2EServerPort } from '../utils/e2e-test-helpers';
  * ページの読み込みを計測から除外し、通常の待機上限まで待つ退行を検出する。
  */
 it('テキストが1秒間現れなかった場合だけ非表示と判定する', async () => {
-  const sessionName = randomUUID();
+  const sessionName = generateE2ESessionName();
   const context = {
     sessionName,
     executeOptions: { sessionName, headed: false, timeoutMs: 30000, cwd: process.cwd() },

@@ -245,6 +245,7 @@ OPTIONS:
   --timeout <ms>    Set timeout in milliseconds (default: 30000)
   --screenshot      Save screenshot on failure
   --bail            Stop on first failure
+  --close-on-failure  Close failed sessions and isolate unnamed runs
   --session <name>  Set agent-browser session name
   --parallel <N>    Run N flows in parallel
 

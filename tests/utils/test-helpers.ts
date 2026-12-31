@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { ResultAsync, okAsync } from 'neverthrow';
+import { ResultAsync } from 'neverthrow';
 import { join } from 'node:path';
 import { writeFile, unlink, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -17,32 +17,6 @@ export type CliResult = {
 };
 
 /**
- * テスト用セッション名のプレフィックス
- *
- * このプレフィックスを使用することで、テスト終了後に
- * テスト用セッションだけをクリーンアップできる。
- *
- * 例: npx agent-browser session list | grep e2e-
- */
-export const TEST_SESSION_PREFIX = 'e2e-';
-
-/**
- * テスト用の一意なセッション名を生成する
- *
- * 並列実行時にagent-browserセッションが競合しないよう、
- * タイムスタンプとランダム値を組み合わせた一意な名前を生成する。
- *
- * --session オプションで渡すため、完全なセッション名を生成する。
- *
- * @returns 一意なセッション名（e2e-timestamp-random形式）
- */
-const generateUniqueSessionName = (): string => {
-  const timestamp = Date.now().toString(36);
-  const random = Math.random().toString(36).slice(2, 6);
-  return `e2e-${timestamp}-${random}`;
-};
-
-/**
  * CLIを実行するヘルパー関数
  *
  * このヘルパー関数は統合テストおよびE2Eテストで使用するために、
@@ -55,6 +29,7 @@ const generateUniqueSessionName = (): string => {
  * 注意: 並列実行をサポートするため、自動的に一意なセッション名が付与されます。
  *
  * @param args - CLIに渡すコマンドライン引数の配列
+ * @param options - 手動実行の再現と一時プロファイルの隔離に使う設定
  * @returns CLIの実行結果を含むResultAsync
  *
  * @example
@@ -68,21 +43,24 @@ const generateUniqueSessionName = (): string => {
  * console.log(result2.value.exitCode); // 0（成功）
  * ```
  */
-export const runCli = (args: string[]): ResultAsync<CliResult, never> =>
+export const runCli = (
+  args: string[],
+  options: { manual?: boolean; tempDir?: string } = {},
+): ResultAsync<CliResult, never> =>
   ResultAsync.fromSafePromise(
     new Promise<CliResult>((resolve) => {
       // CLIのエントリーポイントのパスを解決
       const cliEntryPoint = join(process.cwd(), 'apps', 'cli', 'src', 'main.ts');
 
-      // 並列実行時のセッション競合を避けるため、一意なセッション名を自動付与
-      const sessionArgs = ['--session', generateUniqueSessionName()];
-
       // tsxを使ってTypeScriptファイルを直接実行
       // 本番環境ではビルド済みのJSファイルを使用することを想定
-      const proc = spawn('tsx', [cliEntryPoint, ...sessionArgs, ...args], {
+      const flags = options.manual ? [] : ['--close-on-failure'];
+      const proc = spawn('tsx', [cliEntryPoint, ...flags, ...args], {
         stdio: ['ignore', 'pipe', 'pipe'],
         cwd: process.cwd(),
-        env: process.env,
+        env: options.tempDir
+          ? { ...process.env, TMPDIR: options.tempDir, TEMP: options.tempDir, TMP: options.tempDir }
+          : process.env,
       });
 
       let stdout = '';
